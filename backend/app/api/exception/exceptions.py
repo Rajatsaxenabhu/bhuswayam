@@ -7,6 +7,15 @@ class EmailAlreadyExistsException(HTTPException):
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already exists"
         )
+
+class UniqueAlreadyExistsException(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Already exists"
+        )
+
+
         
 class CustomException(HTTPException):
     def __init__(self, status_code, detail=None, headers=None):

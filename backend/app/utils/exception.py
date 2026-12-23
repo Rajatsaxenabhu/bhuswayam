@@ -1,6 +1,6 @@
 from fastapi import status
 from fastapi.exceptions import HTTPException
-from app.api.exception.exceptions import EmailAlreadyExistsException,CustomException
+from app.api.exception.exceptions import UniqueAlreadyExistsException,CustomException
 from asyncpg.exceptions import NotNullViolationError, UniqueViolationError
 
 from functools import wraps
@@ -16,7 +16,7 @@ def validate(func):
             cause = getattr(e.orig, "__cause__", None)
 
             if isinstance(cause, UniqueViolationError):
-                raise EmailAlreadyExistsException()
+                raise UniqueAlreadyExistsException()
 
             if isinstance(cause, NotNullViolationError):
                 raise HTTPException(

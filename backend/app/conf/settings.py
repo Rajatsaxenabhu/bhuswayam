@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     BASE_DIR: str
     TEMP_DIR: str
     LOG_DIR: str
+    STORE_DIR:str
 
     @property
     def DATABASE_WRITE_URL(self) -> str:
@@ -117,3 +118,5 @@ class Settings(BaseSettings):
             username=self.REDIS_USERNAME,
             decode_responses=True,
         )
+
+setting_obj=Settings()

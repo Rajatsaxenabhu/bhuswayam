@@ -7,7 +7,6 @@ import random
 from pathlib import Path
 
 settings = Settings()
-email_server=settings.email_conf
 DB_URL=settings.DATABASE_CELERY_URL
 
 Path(settings.TEMP_DIR).mkdir(parents=True, exist_ok=True)
@@ -22,15 +21,12 @@ write_engine = create_async_engine(
 )
 
 
-read_engines = [
-    create_async_engine(
-        url,
+read_engines = create_async_engine(
+        settings.DATABASE_URL_READ,
         pool_pre_ping=True,
         pool_size=10,
         max_overflow=20,
     )
-    for url in settings.DATABASE_URL_READ
-]
 
 
 AsyncWriteSessionLocal = async_sessionmaker(
@@ -39,8 +35,7 @@ AsyncWriteSessionLocal = async_sessionmaker(
 )
 
 def get_read_sessionmaker():
-    engine = random.choice(read_engines)
-    return async_sessionmaker(bind=engine, expire_on_commit=False)
+    return async_sessionmaker(bind=read_engines, expire_on_commit=False)
 
 
 # celery db cionnection

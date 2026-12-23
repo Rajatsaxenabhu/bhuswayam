@@ -40,7 +40,6 @@ export function useSSE(url: string, options?: { reconnect?: boolean; withCredent
       reconnectInterval.current = null;
     }
 
-    // EventSource cannot send an Authorization header, so stream with fetch.
     const controller = new AbortController();
     sourceRef.current = controller;
 

@@ -15,14 +15,11 @@ export function ThemeToggle() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
-    // Browsers without the View Transitions API (or users who prefer reduced
-    // motion) just get an instant switch.
     if (!document.startViewTransition || reduceMotion) {
       setTheme(next);
       return;
     }
 
-    // Circular reveal that expands from the button.
     const rect = e.currentTarget.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
@@ -55,11 +52,11 @@ export function ThemeToggle() {
     <Button
       variant="outline"
       size="icon"
+      className="hover:bg-background dark:hover:bg-input/30"
       aria-label="Toggle light and dark mode"
       title="Toggle light and dark mode"
       onClick={toggle}
     >
-      {/* Both icons are rendered; CSS picks one, so there is no hydration mismatch. */}
       <Sun className="dark:hidden" />
       <Moon className="hidden dark:block" />
     </Button>

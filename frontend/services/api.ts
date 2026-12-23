@@ -18,16 +18,14 @@ interface RequestOptions {
 
 const TOKEN_URL = process.env.NEXT_PUBLIC_API_URL + "/access_token";
 
-
 const BACKEND_BASE_URLS: Array<{ prefix: string; baseUrl?: string }> = [
   { prefix: "/api", baseUrl: process.env.NEXT_PUBLIC_API_URL },  
   { prefix: "/fastm", baseUrl: process.env.NEXT_PUBLIC_FAST_URL },
   
 ];
 
-
 function resolveUrl(endpoint: string): string {
-  if (/^https?:\/\//i.test(endpoint)) return endpoint; // already absolute
+  if (/^https?:\/\//i.test(endpoint)) return endpoint;
   const match = BACKEND_BASE_URLS.find(({ prefix }) => endpoint.startsWith(prefix));
   return match?.baseUrl ? `${match.baseUrl}${endpoint}` : endpoint;
 }
@@ -40,7 +38,6 @@ function extractMessage(data: any): string {
 
   if (!detail) return data?.message ?? data?.error ?? "Something went wrong";
 
-  // FastAPI 422: detail is an array of validation error objects
   if (Array.isArray(detail)) {
     return detail
       .map((err: any) => {
@@ -53,7 +50,6 @@ function extractMessage(data: any): string {
       .join("; ");
   }
 
-  // Plain string detail
   if (typeof detail === "string") return detail;
 
   return data?.message ?? data?.error ?? "Something went wrong";
@@ -119,7 +115,6 @@ export async function refreshAccessToken(): Promise<string> {
       const res = await axios.post(`${TOKEN_URL}`, null, {
         withCredentials: true,
       });
-      // /access_token returns the JWT as a plain string
       return res.data;
     } catch {
       return "";
@@ -174,11 +169,6 @@ export async function request<T>(
   }
 }
 
-/**
- * Drop-in replacement for `fetch` for backend (/fastm, /api) calls that need to
- * return a raw Response (blobs, streaming, custom error handling). Attaches the
- * Bearer token and retries once with a refreshed token on 401.
- */
 export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const withAuth = (token: string | null | undefined): RequestInit => {
     const headers = new Headers(init.headers);

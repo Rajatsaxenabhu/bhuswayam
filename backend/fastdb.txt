@@ -33,5 +33,6 @@ BASE_URL="http://localhost:7000"
 ADMIN_EMAIL="saxenarajat499@gmail.com"
 
 BASE_DIR =/home/app
-TEMP_DIR= /home/temp
+TEMP_DIR=/home/app/temp
 LOG_DIR=/home/app/logs
+STORE_DIR=/home/app/store

@@ -4,6 +4,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/home/app
+ENV FONTS_DIR=/usr/share/fonts/truetype/certificate
 
 
 RUN apt-get update && apt-get install -y \
@@ -16,6 +17,9 @@ RUN apt-get update && apt-get install -y \
     wget \
     && rm -rf /var/lib/apt/lists/*
 
+
+COPY fonts/ ${FONTS_DIR}/
+RUN chmod 755 ${FONTS_DIR} && chmod 644 ${FONTS_DIR}/*
 
 RUN groupadd -r appuser && useradd -r -g appuser -u 1000 -m -d /home/appuser appuser
 

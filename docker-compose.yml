@@ -1,0 +1,205 @@
+name: bhu-swayam
+
+
+services:
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel run
+  #   restart: unless-stopped
+  #   environment:
+  #     - TUNNEL_TOKEN=eyJhIjoiMWY4NzY3MTc0N2Q1YjE3NDYwYWRkYWJkNzY4ZjY3NjEiLCJ0IjoiODMxNmI3YWItMTk1NS00OTljLWJkZGUtM2FjYTgwODM3MmYxIiwicyI6Ik1XTmxZMk5sTURBdE4yTTFZUzAwTW1SbExXSmxNekl0TTJaaE9EaGlOak0yT0RFeSJ9
+  #   networks:
+  #     - swayamtraefik_proxy
+  #   depends_on:
+  #     - traefik
+
+  # traefik:
+  #   image: traefik:v3.8
+  #   ports:
+  #     - "80:80"
+  #     - "8080:8080"
+  #   environment:
+  #     - TZ=Asia/Kolkata
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock
+  #   networks:
+  #     - swayamdevelopment
+  #     - swayamtraefik_proxy
+  #   depends_on:
+  #     - frontend
+  #     - backend
+  #     - fast_backend
+  #   command:
+  #     - "--entrypoints.web.address=:80"
+  #     - "--entrypoints.websecure.address=:443"
+  #     - "--entrypoints.websecure.http.tls=true"
+  #     - "--providers.docker=true"
+  #     - "--providers.docker.exposedbydefault=false"
+  #     - "--providers.docker.constraints=Label(`com.docker.compose.project`, `bhu-swayam`)"
+  #     - "--api.insecure=true"
+  #     - "--log.level=INFO"
+  #     - "--accesslog=true"
+  #     - "--metrics.prometheus=true"
+
+
+  database:
+    image: postgis/postgis:16-3.4
+    shm_size: 2048mb
+    restart: always
+    networks:
+      - swayamdevelopment
+    ports:
+      - "5450:5432"
+    env_file:
+      - ./database/.db.env
+    volumes:
+      - swayamdbmaster:/var/lib/postgresql/data
+      - ./database/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - ./database/init-replication.sh:/docker-entrypoint-initdb.d/init-replication.sh:ro
+    depends_on:
+      - redis
+
+  db_read1:
+    image: postgis/postgis:16-3.4
+    shm_size: 1096mb
+    networks:
+      - swayamdevelopment
+    env_file:
+      - ./database/.db.env
+    volumes:
+      - swayamdbread1:/var/lib/postgresql/data
+    depends_on:
+      - database
+    restart: always
+    entrypoint:
+      - bash
+      - -c
+      - |
+        until PGUSER=admin PGPASSWORD=admin pg_isready -h database -p 5432; do sleep 2; done
+        if [ ! -f /var/lib/postgresql/data/PG_VERSION ]; then
+          rm -rf /var/lib/postgresql/data/*
+          PGPASSWORD=repl_secret pg_basebackup -h database -D /var/lib/postgresql/data -U replicator -Fp -Xs -P -R
+          chown -R postgres:postgres /var/lib/postgresql/data
+          chmod 700 /var/lib/postgresql/data
+        fi
+        exec gosu postgres postgres
+  redis:
+    image: redis:7.4
+    networks:
+      - swayamdevelopment
+    env_file:
+      - ./backend/.backend.env
+    restart: always
+    volumes:
+      - swayamredis_data:/data
+
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    networks:
+      - swayamtraefik_proxy
+      - swayamdevelopment
+    env_file:
+      - ./backend/.backend.env
+    volumes:
+      - ./backend:/home/app:z
+    command: gunicorn app.main:app --config gunicorn.conf.py
+    #command: uvicorn app.main:app --host 0.0.0.0 --port 7100 --reload --reload-dir app
+    depends_on:
+      - database
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend-api.rule=Host(`fastapi.slcrdss.in`)"
+      - "traefik.http.routers.backend-api.entrypoints=web"
+      - "traefik.http.services.backend-api.loadbalancer.server.port=7100"
+    ports:
+      - "7100:7100"
+
+
+
+  # frontend:
+  #   build:
+  #     context: ./frontend/
+  #     dockerfile: dockerfile.frontend
+  #   networks:
+  #     - swayamtraefik_proxy
+  #   volumes:
+  #     - ./frontend:/app:z
+  #   command: sh -c "npm run build && npm start"
+  #   labels:
+  #     - "traefik.enable=true"
+  #     - "traefik.http.routers.frontend.rule=Host(`slcrdss.in`)"
+  #     - "traefik.http.routers.frontend.entrypoints=web"
+  #     - "traefik.http.services.frontend.loadbalancer.server.port=3000"
+  #   depends_on:
+  #     - backend
+  #     - fast_backend
+
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - swayamdevelopment
+    env_file:
+      - ./backend/.backend.env
+    environment:
+      - SERVICE_TYPE=celery
+    volumes:
+      - ./backend:/home/app:z
+    depends_on:
+      - redis
+      - database
+    command:
+      - /bin/sh
+      - -c
+      - |
+        celery -A app.conf.celery beat --loglevel=info &
+        exec celery -A app.conf.celery worker \
+            -n worker@%h \
+            --pool=prefork \
+            --autoscale=8,2 \
+            -Q default,medium_task,heavy_task,internal_task
+
+  flower:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    networks:
+      - swayamtraefik_proxy
+      - swayamdevelopment
+    env_file:
+      - ./backend/.backend.env
+    volumes:
+      - ./backend:/home/app:z
+    depends_on:
+      - celery
+    ports:
+      - "5555:5555"
+    command:
+      - /bin/sh
+      - -c
+      - |
+        celery -A app.conf.celery flower --port=5555
+
+
+networks:
+  swayamtraefik_proxy:
+    external: false
+  swayamdevelopment:
+    name: swayamdevelopment
+    external: false
+
+
+volumes:
+  swayamdbmaster:
+  swayamdbread1:
+  swayamdbread2:
+  swayamredis_data:
+  swayamletsencrypt:
+  swayamtraefik_logs:

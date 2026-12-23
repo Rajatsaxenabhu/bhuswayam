@@ -1,0 +1,54 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# env files
+.env
+.env.*
+*.env
+!.env.example
+
+# build output
+.next/
+out/
+build/
+dist/
+coverage/
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# python (backend, if used)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# typescript
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# misc
+*.pem
+.vercel
+/backend/app/static
+/backend/temp
+/backend/beat
+/backend/logs
+/backend/store
+/backend/media
+/backend/media.zip

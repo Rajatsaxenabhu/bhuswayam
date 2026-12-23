@@ -25,7 +25,7 @@ async def upload_data_chunk(
 
 
 @router.post("/upload/complete",status_code=status.HTTP_201_CREATED)
-async def complete_upload(payload:Chunkcomplete):
+async def complete_upload(db:db_read,payload:Chunkcomplete):
     """   Merge all chunks into final file.  """
-    return await Upload_files().merge_chunks(payload.upload_id,payload.filename,payload.total_chunks,payload.workspace_id)
+    return await Upload_files().merge_chunks(db,payload.upload_id,payload.filename,payload.total_chunks,payload.workspace_id)
 

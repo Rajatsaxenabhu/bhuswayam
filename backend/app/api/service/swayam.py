@@ -41,13 +41,13 @@ class Upload_files:
             )
         return "Chunk uploaded successfully"
 
-    async def _build_merge(self,filename:str,workspace_id:int,upload_id: str,file_ext: str,total_chunks: int):
+    async def _build_merge(self,filename:str,workspace:str,upload_id: str,file_ext: str,total_chunks: int):
         file_id = str(uuid.uuid4())
         chunk_dir = self.chunk_dir / upload_id
         if not chunk_dir.exists():
             raise HTTPException(status_code=404, detail="Upload id not found")
 
-        file_path = self.temp_dir / f"{filename}"
+        file_path = Path(workspace) / f"{filename}"
 
         with file_path.open("wb") as output_file:
             for i in range(total_chunks):
@@ -64,11 +64,12 @@ class Upload_files:
         shutil.rmtree(chunk_dir)
         return file_id,file_path
     
-    async def merge_chunks(self, upload_id: str,filename: str,total_chunks: int,workspace_id:int) -> str:
+    async def merge_chunks(self, db:AsyncSession,upload_id: str,filename: str,total_chunks: int,workspace_id:int) -> str:
         file_ext = Path(filename).suffix.lower()
         if file_ext not in (".csv",".xlsx",".zip"):
             raise HTTPException(status_code=404, detail="Invalid file format ")
-        return await self._build_merge(filename,workspace_id,upload_id,file_ext,total_chunks)
+        workspace_obj=await Workspace_Crud(db).get(workspace_id)
+        return await self._build_merge(filename,workspace_obj.storage_path,upload_id,file_ext,total_chunks)
         
 
 class workspace:

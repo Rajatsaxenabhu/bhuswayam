@@ -20,7 +20,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-40 border-b border-neutral-300 bg-background dark:border-neutral-700">
       <div className="grid h-16 w-full grid-cols-[1fr_auto_1fr] items-center gap-4 px-[10%]">
         <Link
           href="/"

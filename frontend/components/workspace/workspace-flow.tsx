@@ -1,5 +1,6 @@
 "use client";
 
+import { FileSpreadsheet, FolderUp, Images, QrCode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,19 +8,30 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CreateWorkspaceForm } from "@/components/workspace/create-workspace-form";
 import { FileCircle, type SlotStatus } from "@/components/workspace/file-circle";
+import { SampleCsvButton } from "@/components/workspace/sample-csv-button";
 import {
   renameForUpload,
   SLOTS,
   type SlotKey,
 } from "@/components/workspace/slots";
 import { UploadActions } from "@/components/workspace/upload-actions";
-import { WorkspaceDetails } from "@/components/workspace/workspace-details";
+import { ValidationCard } from "@/components/workspace/validation-card";
+import { CardHeading } from "@/components/workspace/card-heading";
+import { WorkspaceDetails, type StepItem, type StepState } from "@/components/workspace/workspace-details";
+import { ZipCheckCard } from "@/components/workspace/zip-check-card";
 import {
   getUploadErrorMessage,
   isUploadCancelled,
   uploadFileInChunks,
 } from "@/services/chunk-upload";
-import type { Workspace } from "@/services/workspace";
+import {
+  confirmUserDetails,
+  validateStudentPics,
+  validateStudentQr,
+  validateUserDetails,
+  type CsvValidationReport,
+  type Workspace,
+} from "@/services/workspace";
 
 interface SlotState {
   file: File | null;
@@ -29,6 +41,8 @@ interface SlotState {
 }
 
 type SlotMap = Record<SlotKey, SlotState>;
+type ZipKey = "images" | "qr";
+type ZipResult = { report: unknown } | null;
 
 const emptySlot = (): SlotState => ({
   file: null,
@@ -43,10 +57,34 @@ const initialSlots = (): SlotMap => ({
   qr: emptySlot(),
 });
 
+const STEP_TEXT: Record<SlotKey, { upload: string; select: string; done: string }> = {
+  data: {
+    upload: "Upload student data",
+    select: "Choose a .csv or .xlsx file.",
+    done: "Student data uploaded. Validate and confirm it below to unlock the photos.",
+  },
+  images: {
+    upload: "Upload photos",
+    select: "Choose the photos ZIP file.",
+    done: "Photos uploaded. Validate them below to unlock the QR codes.",
+  },
+  qr: {
+    upload: "Upload QR codes",
+    select: "Choose the QR codes ZIP file.",
+    done: "QR codes uploaded. Validate them below.",
+  },
+};
+
 export function WorkspaceFlow() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [slots, setSlots] = useState<SlotMap>(initialSlots);
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState<SlotKey | null>(null);
+  const [validating, setValidating] = useState(false);
+  const [report, setReport] = useState<CsvValidationReport | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [zipValidating, setZipValidating] = useState<ZipKey | null>(null);
+  const [zipResults, setZipResults] = useState<Record<ZipKey, ZipResult>>({ images: null, qr: null });
 
   const slotsRef = useRef<SlotMap>(slots);
   const abortRef = useRef<AbortController | null>(null);
@@ -64,98 +102,168 @@ export function WorkspaceFlow() {
   function startOver() {
     slotsRef.current = initialSlots();
     setSlots(slotsRef.current);
+    setReport(null);
+    setConfirmed(false);
+    setZipResults({ images: null, qr: null });
     setWorkspace(null);
   }
 
-  async function uploadAll() {
-    if (!workspace || running) return;
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setRunning(true);
-
+  async function validate() {
+    if (!workspace || validating) return;
+    setValidating(true);
     try {
-      for (const slot of SLOTS) {
-        const { file, status } = slotsRef.current[slot.key];
-        if (!file || status === "done") continue;
-
-        patchSlot(slot.key, { status: "uploading", loadedBytes: 0, error: null });
-        try {
-          await uploadFileInChunks(renameForUpload(file, slot), {
-            workspaceId: workspace.id,
-            signal: controller.signal,
-            onProgress: (p) =>
-              patchSlot(slot.key, {
-                status: p.phase === "merging" ? "merging" : "uploading",
-                loadedBytes: p.loadedBytes,
-              }),
-          });
-          patchSlot(slot.key, { status: "done", loadedBytes: file.size });
-        } catch (err) {
-          if (controller.signal.aborted || isUploadCancelled(err)) {
-            patchSlot(slot.key, { status: "idle", loadedBytes: 0 });
-            toast.info("Upload cancelled");
-          } else {
-            const message = getUploadErrorMessage(err);
-            patchSlot(slot.key, { status: "error", loadedBytes: 0, error: message });
-            toast.error(`${slot.uploadName(file)}: ${message}`);
-          }
-          return;
-        }
-      }
-      toast.success("All files uploaded");
+      const result = await validateUserDetails(workspace.id);
+      setReport(result);
+      toast.success("Validation finished");
+    } catch (err) {
+      toast.error(getUploadErrorMessage(err));
     } finally {
-      abortRef.current = null;
-      setRunning(false);
+      setValidating(false);
     }
   }
 
-  const states = SLOTS.map((slot) => slots[slot.key]);
-  const allSelected = states.every((s) => s.file);
-  const allDone = allSelected && states.every((s) => s.status === "done");
-  const hasError = states.some((s) => s.status === "error");
-  const doneCount = states.filter((s) => s.status === "done").length;
+  async function confirmDetails() {
+    if (!workspace || confirming) return false;
+    setConfirming(true);
+    try {
+      await confirmUserDetails(workspace.id);
+      setConfirmed(true);
+      toast.success("Student data confirmed");
+      return true;
+    } catch (err) {
+      toast.error(getUploadErrorMessage(err));
+      return false;
+    } finally {
+      setConfirming(false);
+    }
+  }
 
-  const totalBytes = states.reduce((sum, s) => sum + (s.file?.size ?? 0), 0);
-  const loadedBytes = states.reduce(
-    (sum, s) => sum + (s.status === "done" ? (s.file?.size ?? 0) : s.loadedBytes),
-    0,
-  );
-  const overallPercent = totalBytes ? Math.round((loadedBytes / totalBytes) * 100) : 0;
-  const activeSlot = SLOTS.find((slot) =>
-    ["uploading", "merging"].includes(slots[slot.key].status),
-  );
-  const activeFile = activeSlot ? slots[activeSlot.key].file : null;
+  async function validateZip(key: ZipKey) {
+    if (!workspace || zipValidating) return;
+    setZipValidating(key);
+    try {
+      const result = await (key === "images" ? validateStudentPics : validateStudentQr)(workspace.id);
+      setZipResults((prev) => ({ ...prev, [key]: { report: result } }));
+      toast.success(key === "images" ? "Photos validated" : "QR codes validated");
+    } catch (err) {
+      toast.error(getUploadErrorMessage(err));
+    } finally {
+      setZipValidating(null);
+    }
+  }
+
+  async function uploadSlot(key: SlotKey) {
+    if (!workspace || running) return;
+    const slot = SLOTS.find((s) => s.key === key)!;
+    const { file, status } = slotsRef.current[key];
+    if (!file || status === "done") return;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setRunning(key);
+    patchSlot(key, { status: "uploading", loadedBytes: 0, error: null });
+
+    try {
+      await uploadFileInChunks(renameForUpload(file, slot), {
+        workspaceId: workspace.id,
+        signal: controller.signal,
+        onProgress: (p) =>
+          patchSlot(key, {
+            status: p.phase === "merging" ? "merging" : "uploading",
+            loadedBytes: p.loadedBytes,
+          }),
+      });
+      patchSlot(key, { status: "done", loadedBytes: file.size });
+      toast.success(`${slot.shortTitle} uploaded`);
+    } catch (err) {
+      if (controller.signal.aborted || isUploadCancelled(err)) {
+        patchSlot(key, { status: "idle", loadedBytes: 0 });
+        toast.info("Upload cancelled");
+      } else {
+        const message = getUploadErrorMessage(err);
+        patchSlot(key, { status: "error", loadedBytes: 0, error: message });
+        toast.error(`${slot.uploadName(file)}: ${message}`);
+      }
+    } finally {
+      abortRef.current = null;
+      setRunning(null);
+    }
+  }
+
+  function selectFile(key: SlotKey, file: File | null) {
+    patchSlot(key, { file, status: "idle", loadedBytes: 0, error: null });
+    if (key === "data") setReport(null);
+    if (key === "images") setZipResults({ images: null, qr: null });
+    if (key === "qr") setZipResults((prev) => ({ ...prev, qr: null }));
+  }
+
+  const percentOf = (key: SlotKey) => {
+    const state = slots[key];
+    if (!state.file) return 0;
+    if (state.status === "done") return 100;
+    return Math.round((state.loadedBytes / state.file.size) * 100);
+  };
+
+  const states = SLOTS.map((slot) => slots[slot.key]);
+  const doneCount = states.filter((s) => s.status === "done").length;
+  const uploaded = (key: SlotKey) => slots[key].status === "done";
+  const allChecked = confirmed && zipResults.images !== null && zipResults.qr !== null;
+
+  const activeKey: SlotKey = !confirmed ? "data" : !zipResults.images ? "images" : "qr";
+  const activeSlot = SLOTS.find((slot) => slot.key === activeKey)!;
+  const activeState = slots[activeKey];
+  const dataSlot = SLOTS.find((slot) => slot.key === "data")!;
+
+  const lockedFor = (key: SlotKey) =>
+    !workspace || (key === "images" && !confirmed) || (key === "qr" && !zipResults.images);
+
+  const stateOf = (key: SlotKey, validated: boolean): StepState => {
+    if (lockedFor(key)) return "locked";
+    if (validated) return "validated";
+    if (running === key || ["uploading", "merging"].includes(slots[key].status)) return "uploading";
+    if (slots[key].status === "error") return "error";
+    if (slots[key].status === "done") return "uploaded";
+    return "pending";
+  };
+
+  const steps: StepItem[] = [
+    { key: "data", title: "Student data", icon: FileSpreadsheet, state: stateOf("data", confirmed), doneLabel: "Confirmed" },
+    { key: "images", title: "Photos", icon: Images, state: stateOf("images", zipResults.images !== null) },
+    { key: "qr", title: "QR codes", icon: QrCode, state: stateOf("qr", zipResults.qr !== null) },
+  ];
 
   return (
-    <div className="flex flex-1 flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-      {workspace ? (
-        <WorkspaceDetails
-          workspace={workspace}
-          phase={allDone ? "done" : running ? "uploading" : hasError ? "error" : "waiting"}
-          uploadedCount={doneCount}
-          totalFiles={SLOTS.length}
-          canReset={!running}
-          onReset={startOver}
+    <div className="flex flex-1 flex-col gap-6 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <aside className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-y-auto">
+        {workspace ? (
+          <WorkspaceDetails
+            workspace={workspace}
+            steps={steps}
+            canReset={!running && !validating && !confirming && !zipValidating}
+            onReset={startOver}
+          />
+        ) : (
+          <CreateWorkspaceForm onCreated={setWorkspace} />
+        )}
+      </aside>
+
+      <div className="relative flex min-w-0 flex-col gap-6 lg:min-h-0 lg:overflow-y-auto lg:*:shrink-0">
+
+      <Card className="min-w-0 gap-0 rounded-2xl py-0 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
+        <CardHeading
+          className="border-b border-border"
+          icon={FolderUp}
+          title="Files"
+          badge={
+            <Badge variant="secondary">
+              {doneCount} of {SLOTS.length} uploaded
+            </Badge>
+          }
+          description="Upload and validate one file at a time: student data, then photos, then QR codes."
+          action={<SampleCsvButton />}
         />
-      ) : (
-        <CreateWorkspaceForm onCreated={setWorkspace} />
-      )}
 
-      <Card className="flex-1 gap-0 py-0">
-        <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
-          <div>
-            <h2 className="font-semibold">Files</h2>
-            <p className="text-sm text-muted-foreground">
-              Select all three files, then upload them together.
-            </p>
-          </div>
-          <Badge variant="secondary">
-            {states.filter((state) => state.file).length} of {SLOTS.length} selected
-          </Badge>
-        </div>
-
-        <div className="grid flex-1 content-center gap-10 px-5 py-10 sm:grid-cols-3 sm:gap-6 lg:py-14">
+        <div className="grid flex-1 content-center gap-10 px-6 py-8 sm:grid-cols-3 sm:items-start sm:gap-4">
           {SLOTS.map((slot) => {
             const state = slots[slot.key];
             return (
@@ -168,45 +276,105 @@ export function WorkspaceFlow() {
                 extensions={slot.extensions}
                 uploadName={state.file ? slot.uploadName(state.file) : null}
                 file={state.file}
-                onFileChange={(file) =>
-                  patchSlot(slot.key, {
-                    file,
-                    status: "idle",
-                    loadedBytes: 0,
-                    error: null,
-                  })
-                }
-                locked={!workspace}
+                onFileChange={(file) => selectFile(slot.key, file)}
+                locked={lockedFor(slot.key)}
                 status={state.status}
-                percent={
-                  state.file ? Math.round((state.loadedBytes / state.file.size) * 100) : 0
-                }
+                percent={percentOf(slot.key)}
                 error={state.error}
               />
             );
           })}
         </div>
 
-        <div className="border-t border-border px-5 py-4">
+        <div className="border-t border-border px-6 py-4">
           <UploadActions
-            workspaceName={workspace?.name ?? null}
+            uploadLabel={STEP_TEXT[activeKey].upload}
+            doneMessage={
+              allChecked ? (
+                <>
+                  All files are uploaded and validated in <strong>{workspace?.name}</strong>.
+                </>
+              ) : (
+                STEP_TEXT[activeKey].done
+              )
+            }
+            selectHint={STEP_TEXT[activeKey].select}
+            readyHint="It is renamed automatically before it is sent."
             workspaceReady={workspace !== null}
-            running={running}
-            allSelected={allSelected}
-            allDone={allDone}
-            hasError={hasError}
-            overallPercent={overallPercent}
+            lockedHint="Create a workspace to enable uploads."
+            running={running === activeKey}
+            busy={running !== null}
+            allSelected={activeState.file !== null}
+            allDone={uploaded(activeKey)}
+            hasError={activeState.status === "error"}
+            overallPercent={percentOf(activeKey)}
             progressLabel={
-              activeSlot && activeFile
-                ? `Uploading file ${doneCount + 1} of ${SLOTS.length} · ${activeSlot.uploadName(activeFile)}`
+              activeState.file
+                ? `${activeState.status === "merging" ? "Merging" : "Uploading"} ${activeSlot.uploadName(activeState.file)}`
                 : null
             }
-            cancelDisabled={activeSlot ? slots[activeSlot.key].status === "merging" : false}
-            onUpload={uploadAll}
+            cancelDisabled={activeState.status === "merging"}
+            onUpload={() => uploadSlot(activeKey)}
             onCancel={() => abortRef.current?.abort()}
           />
         </div>
       </Card>
+
+      {(uploaded("data") || report) && (
+        <div className="min-w-0">
+          <ValidationCard
+            slot={dataSlot}
+            uploaded={uploaded("data")}
+            busy={running !== null}
+            report={report}
+            validating={validating}
+            confirmed={confirmed}
+            confirming={confirming}
+            onReplace={(file) => selectFile("data", file)}
+            onValidate={validate}
+            onConfirm={confirmDetails}
+          />
+        </div>
+      )}
+
+      {confirmed && (uploaded("images") || zipResults.images) && (
+        <div className="min-w-0">
+          <ZipCheckCard
+            title="Photos check"
+            description="Validate the photos ZIP to unlock the QR codes."
+            icon={Images}
+            validatingTitle="Checking the photos"
+            validatingDescription="Opening the ZIP and checking every photo inside."
+            passedText="Photos are validated. Upload the QR codes next."
+            uploaded={uploaded("images")}
+            busy={running !== null || zipValidating !== null}
+            result={zipResults.images}
+            validating={zipValidating === "images"}
+            onValidate={() => validateZip("images")}
+            onReplace={(file) => selectFile("images", file)}
+          />
+        </div>
+      )}
+
+      {zipResults.images && (uploaded("qr") || zipResults.qr) && (
+        <div className="min-w-0">
+          <ZipCheckCard
+            title="QR codes check"
+            description="Validate the QR codes ZIP."
+            icon={QrCode}
+            validatingTitle="Checking the QR codes"
+            validatingDescription="Opening the ZIP and checking every QR code inside."
+            passedText="QR codes are validated."
+            uploaded={uploaded("qr")}
+            busy={running !== null || zipValidating !== null}
+            result={zipResults.qr}
+            validating={zipValidating === "qr"}
+            onValidate={() => validateZip("qr")}
+            onReplace={(file) => selectFile("qr", file)}
+          />
+        </div>
+      )}
+      </div>
     </div>
   );
 }

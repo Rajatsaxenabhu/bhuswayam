@@ -1,6 +1,10 @@
 import { api } from "@/services/api";
 
 export const NEW_WORKSPACE_ENDPOINT = "/api/bhu_swayam/new_workspace";
+export const VALIDATE_WORKSPACE_ENDPOINT = "/api/bhu_swayam/workspace_valid";
+export const DUMMY_CSV_ENDPOINT = "/api/bhu_swayam/get_dummy_csv";
+export const VALIDATE_USER_DETAILS_ENDPOINT = "/api/bhu_swayam/users_detail_valid";
+export const CONFIRM_USER_DETAILS_ENDPOINT = "/api/bhu_swayam/confirm_detail_valid";
 
 export interface Workspace {
   id: number;
@@ -33,4 +37,73 @@ export async function createWorkspace(input: {
     throw new Error("The workspace was created, but the server did not return its id.");
   }
   return { id, name, description, createdAt: new Date() };
+}
+
+export async function validateWorkspace(workspaceId: number): Promise<unknown> {
+  const { message } = await api.post<unknown>(VALIDATE_WORKSPACE_ENDPOINT, {
+    body: { work_id: workspaceId },
+  });
+  return message;
+}
+
+export async function downloadDummyCsv(): Promise<void> {
+  const { message } = await api.get<Blob>(DUMMY_CSV_ENDPOINT, { responseType: "blob" });
+  if (!message) throw new Error("The server returned an empty sample file.");
+
+  const url = URL.createObjectURL(message);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sample_user_detail.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface CsvValidationReport {
+  missing_columns: string[] | null;
+  extra_columns: string[] | null;
+  duplicate_columns: string[] | null;
+  empty_counts: Record<string, number> | null;
+  duplicate_rows?: number;
+  total_rows: number;
+  invalid_rows: number;
+  valid_rows: number;
+}
+
+export async function validateUserDetails(workspaceId: number): Promise<CsvValidationReport> {
+  const { message } = await api.post<CsvValidationReport>(VALIDATE_USER_DETAILS_ENDPOINT, {
+    body: { work_id: workspaceId },
+  });
+  if (!message || typeof message.total_rows !== "number") {
+    throw new Error("The server did not return validation results.");
+  }
+  return message;
+}
+
+export const VALIDATE_STUDENT_PICS_ENDPOINT = "/api/bhu_swayam/student_pic_valid";
+export const VALIDATE_STUDENT_QR_ENDPOINT = "/api/bhu_swayam/qr_valid";
+
+export type ZipValidationReport = unknown;
+
+async function validateZip(endpoint: string, workspaceId: number): Promise<ZipValidationReport> {
+  const { message } = await api.post<ZipValidationReport>(endpoint, {
+    body: { work_id: workspaceId },
+  });
+  return message ?? null;
+}
+
+export function validateStudentPics(workspaceId: number) {
+  return validateZip(VALIDATE_STUDENT_PICS_ENDPOINT, workspaceId);
+}
+
+export function validateStudentQr(workspaceId: number) {
+  return validateZip(VALIDATE_STUDENT_QR_ENDPOINT, workspaceId);
+}
+
+export async function confirmUserDetails(workspaceId: number): Promise<unknown> {
+  const { message } = await api.post<unknown>(CONFIRM_USER_DETAILS_ENDPOINT, {
+    body: { work_id: workspaceId },
+  });
+  return message;
 }

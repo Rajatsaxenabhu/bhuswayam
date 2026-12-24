@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     TEMP_DIR: str
     LOG_DIR: str
     STORE_DIR:str
+    DUMMY_CSV:str
 
     @property
     def DATABASE_WRITE_URL(self) -> str:

@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader } from "lucide-react";
+import { FolderPlus, Loader } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,7 @@ export function CreateWorkspaceForm({
   }
 
   return (
-    <Card className="gap-0 rounded-2xl p-6">
+    <Card className="shrink-0 grow gap-0 rounded-2xl p-6 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
       <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col gap-5">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">Details</h2>
@@ -98,6 +99,12 @@ export function CreateWorkspaceForm({
           Files unlock once the workspace exists.
         </p>
       </form>
+      <LoadingOverlay
+        open={submitting}
+        icon={FolderPlus}
+        title="Creating workspace"
+        description="Setting up a new workspace for your files."
+      />
     </Card>
   );
 }

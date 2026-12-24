@@ -1,4 +1,4 @@
-import { PartyPopper } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -8,9 +8,14 @@ import {
 } from "@/components/ui/progress";
 
 interface UploadActionsProps {
-  workspaceName: string | null;
+  uploadLabel: string;
+  doneMessage: React.ReactNode;
+  selectHint: string;
+  readyHint: string;
   workspaceReady: boolean;
+  lockedHint: string;
   running: boolean;
+  busy: boolean;
   allSelected: boolean;
   allDone: boolean;
   hasError: boolean;
@@ -22,9 +27,14 @@ interface UploadActionsProps {
 }
 
 export function UploadActions({
-  workspaceName,
+  uploadLabel,
+  doneMessage,
+  selectHint,
+  readyHint,
   workspaceReady,
+  lockedHint,
   running,
+  busy,
   allSelected,
   allDone,
   hasError,
@@ -56,10 +66,8 @@ export function UploadActions({
   if (allDone) {
     return (
       <div role="status" className="flex items-start gap-3 rounded-lg bg-primary/10 p-3 text-sm">
-        <PartyPopper className="mt-0.5 size-4 shrink-0 text-primary" />
-        <p>
-          All three files are uploaded to <strong>{workspaceName}</strong>.
-        </p>
+        <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p>{doneMessage}</p>
       </div>
     );
   }
@@ -70,18 +78,14 @@ export function UploadActions({
         type="button"
         size="lg"
         className="h-10 px-5"
-        disabled={!workspaceReady || !allSelected || running}
+        disabled={!workspaceReady || !allSelected || busy}
         onClick={onUpload}
       >
-        {hasError ? "Retry upload" : "Upload all files"}
+        {hasError ? "Retry upload" : uploadLabel}
       </Button>
-      {!workspaceReady ? (
-        <p className="text-sm text-muted-foreground">Create a workspace to enable uploads.</p>
-      ) : !allSelected ? (
-        <p className="text-sm text-muted-foreground">Select all three files to continue.</p>
-      ) : (
-        <p className="text-sm text-muted-foreground">Files are renamed automatically before they are sent.</p>
-      )}
+      <p className="text-sm text-muted-foreground">
+        {!workspaceReady ? lockedHint : !allSelected ? selectHint : readyHint}
+      </p>
     </div>
   );
 }

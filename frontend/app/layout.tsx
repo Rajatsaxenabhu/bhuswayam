@@ -28,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full font-sans antialiased [&::view-transition-old(root)]:animate-none [&::view-transition-new(root)]:animate-none [&::view-transition-old(root)]:mix-blend-normal [&::view-transition-new(root)]:mix-blend-normal`}
       suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col bg-background text-foreground bg-linear-to-br from-sky-100 via-indigo-50 to-violet-100 bg-fixed dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
+      <body className="flex min-h-full flex-col lg:has-[[data-app-shell]]:h-svh lg:has-[[data-app-shell]]:overflow-hidden bg-background text-foreground bg-linear-to-br from-sky-100 via-indigo-50 to-violet-100 bg-fixed dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <SiteHeader />
-          <div className="flex flex-1 flex-col px-[10%]">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col px-[10%]">{children}</div>
           <SiteFooter />
           <Toaster
             richColors

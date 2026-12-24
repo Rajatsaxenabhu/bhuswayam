@@ -40,7 +40,7 @@ export const SLOTS: SlotConfig[] = [
     icon: Images,
     tint: "from-sky-500/25 to-sky-500/5 text-sky-600 ring-sky-500/25 dark:text-sky-400",
     extensions: [".zip"],
-    uploadName: () => "user.zip",
+    uploadName: () => "student.zip",
   },
   {
     key: "qr",
@@ -51,7 +51,7 @@ export const SLOTS: SlotConfig[] = [
     icon: QrCode,
     tint: "from-violet-500/25 to-violet-500/5 text-violet-600 ring-violet-500/25 dark:text-violet-400",
     extensions: [".zip"],
-    uploadName: () => "qr.zip",
+    uploadName: () => "user_qr.zip",
   },
 ];
 

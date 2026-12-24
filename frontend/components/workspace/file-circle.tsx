@@ -29,6 +29,7 @@ interface FileCircleProps {
   status: SlotStatus;
   percent: number;
   error: string | null;
+  action?: React.ReactNode;
 }
 
 const RADIUS = 46;
@@ -47,6 +48,7 @@ export function FileCircle({
   status,
   percent,
   error,
+  action,
 }: FileCircleProps) {
   const [pickError, setPickError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -123,7 +125,7 @@ export function FileCircle({
           selectFile(e.dataTransfer.files?.[0]);
         }}
         className={cn(
-          "group relative flex size-28 lg:size-36 items-center justify-center rounded-full shadow-sm transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-ring/40",
+          "group relative flex size-28 xl:size-36 items-center justify-center rounded-full shadow-sm transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-ring/40",
           circleStyle,
         )}
       >
@@ -163,7 +165,7 @@ export function FileCircle({
             </span>
           </span>
         ) : (
-          <Icon className="size-10 lg:size-12" strokeWidth={1.5} />
+          <Icon className="size-10 xl:size-12" strokeWidth={1.5} />
         )}
 
         {locked && (
@@ -193,6 +195,8 @@ export function FileCircle({
         <p className="text-sm text-muted-foreground">{description}</p>
         <p className="text-xs text-muted-foreground">Accepted: {acceptedLabel}</p>
       </div>
+
+      {action}
 
       {file && (
         <div className="flex max-w-full items-center gap-1 rounded-lg border border-border bg-background/60 py-1.5 pr-1.5 pl-3 text-left">

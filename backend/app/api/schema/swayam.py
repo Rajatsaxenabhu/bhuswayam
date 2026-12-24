@@ -17,3 +17,25 @@ class Chunkcomplete(BaseModel):
     total_chunks: int
     filename: str
     workspace_id:int
+
+class WorkspaceValid(BaseModel):
+    work_id:int
+
+class User_csv_return(BaseModel):
+    workspace_id:int
+    Name: str
+    AppNo: str
+    RollNo: str
+    Course_Code: str
+    Course_Name: str
+    Internal_Marks: str
+    External_Marks: str
+    Total_Percentage: str
+    Medal: str
+    Institue_Name: str
+    Photo_Name:str
+    Credits: str
+    QR_Code:str
+    Semester:str
+    Course_Coordinator_Name:str
+    Week: str

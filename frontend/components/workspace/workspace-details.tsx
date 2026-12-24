@@ -1,11 +1,9 @@
 import {
   CalendarClock,
+  Check,
   CircleAlert,
-  CircleCheck,
-  Clock,
-  Files,
-  FolderCheck,
   Loader,
+  Lock,
   RotateCcw,
   type LucideIcon,
 } from "lucide-react";
@@ -16,117 +14,129 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Workspace } from "@/services/workspace";
 
-export type UploadPhase = "waiting" | "uploading" | "done" | "error";
+export type StepState = "locked" | "pending" | "uploading" | "uploaded" | "validated" | "error";
 
-const PHASES: Record<UploadPhase, { label: string; icon: LucideIcon; tint: string; spin?: boolean }> = {
-  waiting: { label: "Waiting for files", icon: Clock, tint: "bg-muted text-muted-foreground" },
-  uploading: { label: "Uploading files", icon: Loader, tint: "bg-primary/10 text-primary", spin: true },
-  done: { label: "All files uploaded", icon: CircleCheck, tint: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-  error: { label: "Upload failed", icon: CircleAlert, tint: "bg-destructive/10 text-destructive" },
-};
-
-interface StatProps {
+export interface StepItem {
+  key: string;
+  title: string;
   icon: LucideIcon;
-  tint: string;
-  label: string;
-  value: string;
-  spin?: boolean;
+  state: StepState;
+  doneLabel?: string;
 }
 
-function Stat({ icon: Icon, tint, label, value, spin }: StatProps) {
+const STATE_TEXT: Record<StepState, string> = {
+  locked: "Locked",
+  pending: "Waiting for file",
+  uploading: "Uploading",
+  uploaded: "Needs validation",
+  validated: "Validated",
+  error: "Upload failed",
+};
+
+function StepRow({ step }: { step: StepItem }) {
+  const done = step.state === "validated";
+  const StateIcon =
+    step.state === "locked"
+      ? Lock
+      : step.state === "uploading"
+        ? Loader
+        : step.state === "error"
+          ? CircleAlert
+          : done
+            ? Check
+            : step.icon;
+
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="flex items-center gap-2.5 text-sm text-muted-foreground">
-        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", tint)}>
-          <Icon className={cn("size-3.5", spin && "animate-spin")} />
+    <li className="flex items-center gap-3 py-2.5">
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full border",
+          done && "border-transparent bg-primary text-primary-foreground",
+          step.state === "error" && "border-destructive/30 bg-destructive/10 text-destructive",
+          step.state === "locked" && "border-dashed border-border text-muted-foreground/60",
+          ["pending", "uploading", "uploaded"].includes(step.state) && "border-border bg-background text-foreground",
+        )}
+      >
+        <StateIcon className={cn("size-4", step.state === "uploading" && "animate-spin")} strokeWidth={done ? 3 : 2} />
+      </span>
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+        <p className={cn("truncate text-sm font-medium", step.state === "locked" && "text-muted-foreground")}>
+          {step.title}
+        </p>
+        <span
+          className={cn(
+            "shrink-0 text-xs",
+            done ? "font-medium text-primary" : "text-muted-foreground",
+            step.state === "uploaded" && "font-medium text-amber-600 dark:text-amber-400",
+            step.state === "error" && "font-medium text-destructive",
+          )}
+        >
+          {done ? (step.doneLabel ?? STATE_TEXT.validated) : STATE_TEXT[step.state]}
         </span>
-        {label}
-      </dt>
-      <dd className="truncate text-sm font-medium">{value}</dd>
-    </div>
+      </div>
+    </li>
   );
 }
 
 interface WorkspaceDetailsProps {
   workspace: Workspace;
-  phase: UploadPhase;
-  uploadedCount: number;
-  totalFiles: number;
+  steps: StepItem[];
   canReset: boolean;
   onReset: () => void;
 }
 
-export function WorkspaceDetails({
-  workspace,
-  phase,
-  uploadedCount,
-  totalFiles,
-  canReset,
-  onReset,
-}: WorkspaceDetailsProps) {
-  const status = PHASES[phase];
+export function WorkspaceDetails({ workspace, steps, canReset, onReset }: WorkspaceDetailsProps) {
+  const doneCount = steps.filter((step) => step.state === "validated").length;
+  const percent = Math.round((doneCount / steps.length) * 100);
 
   return (
-    <Card className="gap-0 rounded-2xl p-6">
-      <div className="flex flex-1 flex-col gap-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">Details</h2>
-            <p className="text-sm text-muted-foreground">Shown on the dashboard.</p>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-            <FolderCheck className="size-3.5" />
-            Created
-          </span>
-        </div>
+    <Card className="shrink-0 grow gap-0 rounded-2xl py-0 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
+      <div className="flex flex-col gap-3 px-6 pt-6 pb-5">
+        <span className="w-fit rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          Workspace created
+        </span>
+        <h2 className="text-xl font-semibold tracking-tight break-words">{workspace.name}</h2>
+        <p
+          className={cn(
+            "text-sm break-words whitespace-pre-line text-muted-foreground",
+            !workspace.description && "italic",
+          )}
+        >
+          {workspace.description ?? "No description added"}
+        </p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <CalendarClock className="size-3.5" />
+          Created {formatDateTime(workspace.createdAt)}
+        </p>
+      </div>
 
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-medium">Name</p>
-          <p className="flex min-h-11 items-center rounded-[10px] border border-border bg-muted/40 px-3 py-2 text-sm font-medium break-words">
-            {workspace.name}
+      <div className="flex flex-1 flex-col border-t border-border px-6 py-5">
+        <div className="flex items-center justify-between text-sm">
+          <p className="font-medium">Progress</p>
+          <p className="text-muted-foreground tabular-nums">
+            {doneCount} of {steps.length} done
           </p>
         </div>
-
-        <div className="flex flex-1 flex-col gap-1.5">
-          <p className="text-sm font-medium">Description</p>
-          <p
-            className={cn(
-              "min-h-24 flex-1 rounded-[10px] border border-border bg-muted/40 px-3 py-2.5 text-sm break-words whitespace-pre-line",
-              !workspace.description && "text-muted-foreground italic",
-            )}
-          >
-            {workspace.description ?? "No description added"}
-          </p>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-500"
+            style={{ width: `${percent}%` }}
+          />
         </div>
+        <ul className="mt-3 divide-y divide-border">
+          {steps.map((step) => (
+            <StepRow key={step.key} step={step} />
+          ))}
+        </ul>
+      </div>
 
-        <dl className="flex flex-col gap-3 rounded-[10px] border border-border p-3">
-          <Stat
-            icon={status.icon}
-            tint={status.tint}
-            label="Status"
-            value={status.label}
-            spin={status.spin}
-          />
-          <Stat
-            icon={CalendarClock}
-            tint="bg-primary/10 text-primary"
-            label="Created"
-            value={formatDateTime(workspace.createdAt)}
-          />
-          <Stat
-            icon={Files}
-            tint="bg-primary/10 text-primary"
-            label="Files"
-            value={`${uploadedCount} of ${totalFiles} uploaded`}
-          />
-        </dl>
-
+      <div className="border-t border-border px-6 py-4">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           onClick={onReset}
           disabled={!canReset}
-          className="h-11 w-full rounded-[10px] font-semibold"
+          className="w-full text-muted-foreground hover:text-foreground"
         >
           <RotateCcw />
           Start over

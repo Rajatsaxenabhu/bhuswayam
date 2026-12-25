@@ -31,6 +31,7 @@ CELERY_BROKER_URL=redis://redis:6379/0
 CELERY_RESULT_BACKEND=redis://redis:6379/1
 BASE_URL="http://localhost:7000"
 ADMIN_EMAIL="saxenarajat499@gmail.com"
+DUMMY_CSV="/home/app/media/dummy.csv"
 
 BASE_DIR =/home/app
 TEMP_DIR=/home/app/temp

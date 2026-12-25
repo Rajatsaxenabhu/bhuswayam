@@ -25,11 +25,13 @@ import {
   uploadFileInChunks,
 } from "@/services/chunk-upload";
 import {
+  completeWorkspace,
   confirmUserDetails,
   validateStudentPics,
   validateStudentQr,
   validateUserDetails,
   type CsvValidationReport,
+  type ZipValidationReport,
   type Workspace,
 } from "@/services/workspace";
 
@@ -42,7 +44,7 @@ interface SlotState {
 
 type SlotMap = Record<SlotKey, SlotState>;
 type ZipKey = "images" | "qr";
-type ZipResult = { report: unknown } | null;
+type ZipResult = { report: ZipValidationReport } | null;
 
 const emptySlot = (): SlotState => ({
   file: null,
@@ -86,6 +88,9 @@ export function WorkspaceFlow() {
   const [zipValidating, setZipValidating] = useState<ZipKey | null>(null);
   const [zipResults, setZipResults] = useState<Record<ZipKey, ZipResult>>({ images: null, qr: null });
 
+  const [building, setBuilding] = useState(false);
+  const [built, setBuilt] = useState(false);
+
   const slotsRef = useRef<SlotMap>(slots);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -105,6 +110,7 @@ export function WorkspaceFlow() {
     setReport(null);
     setConfirmed(false);
     setZipResults({ images: null, qr: null });
+    setBuilt(false);
     setWorkspace(null);
   }
 
@@ -135,6 +141,20 @@ export function WorkspaceFlow() {
       return false;
     } finally {
       setConfirming(false);
+    }
+  }
+
+  async function buildWorkspace() {
+    if (!workspace || building || built) return;
+    setBuilding(true);
+    try {
+      await completeWorkspace(workspace.id);
+      setBuilt(true);
+      toast.success("Workspace built");
+    } catch (err) {
+      toast.error(getUploadErrorMessage(err));
+    } finally {
+      setBuilding(false);
     }
   }
 
@@ -209,6 +229,12 @@ export function WorkspaceFlow() {
   const uploaded = (key: SlotKey) => slots[key].status === "done";
   const allChecked = confirmed && zipResults.images !== null && zipResults.qr !== null;
 
+  const incomplete = [
+    zipResults.images?.report.missing.length ? `${zipResults.images.report.missing.length.toLocaleString()} photos` : null,
+    zipResults.qr?.report.missing.length ? `${zipResults.qr.report.missing.length.toLocaleString()} QR codes` : null,
+  ].filter(Boolean);
+  const buildWarning = incomplete.length ? `Still missing: ${incomplete.join(" and ")}.` : null;
+
   const activeKey: SlotKey = !confirmed ? "data" : !zipResults.images ? "images" : "qr";
   const activeSlot = SLOTS.find((slot) => slot.key === activeKey)!;
   const activeState = slots[activeKey];
@@ -239,7 +265,12 @@ export function WorkspaceFlow() {
           <WorkspaceDetails
             workspace={workspace}
             steps={steps}
-            canReset={!running && !validating && !confirming && !zipValidating}
+            canReset={!running && !validating && !confirming && !zipValidating && !building}
+            canBuild={allChecked && !zipValidating}
+            building={building}
+            built={built}
+            buildWarning={buildWarning}
+            onBuild={buildWorkspace}
             onReset={startOver}
           />
         ) : (
@@ -249,7 +280,7 @@ export function WorkspaceFlow() {
 
       <div className="relative flex min-w-0 flex-col gap-6 lg:min-h-0 lg:overflow-y-auto lg:*:shrink-0">
 
-      <Card className="min-w-0 gap-0 rounded-2xl py-0 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
+      <Card className="min-w-0 gap-0 rounded-2xl py-0 lg:grow ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
         <CardHeading
           className="border-b border-border"
           icon={FolderUp}
@@ -345,8 +376,8 @@ export function WorkspaceFlow() {
             icon={Images}
             validatingTitle="Checking the photos"
             validatingDescription="Opening the ZIP and checking every photo inside."
-            passedText="Photos are validated. Upload the QR codes next."
-            uploaded={uploaded("images")}
+            noun="photo"
+            uploaded={uploaded("images") && !built}
             busy={running !== null || zipValidating !== null}
             result={zipResults.images}
             validating={zipValidating === "images"}
@@ -364,8 +395,8 @@ export function WorkspaceFlow() {
             icon={QrCode}
             validatingTitle="Checking the QR codes"
             validatingDescription="Opening the ZIP and checking every QR code inside."
-            passedText="QR codes are validated."
-            uploaded={uploaded("qr")}
+            noun="QR code"
+            uploaded={uploaded("qr") && !built}
             busy={running !== null || zipValidating !== null}
             result={zipResults.qr}
             validating={zipValidating === "qr"}

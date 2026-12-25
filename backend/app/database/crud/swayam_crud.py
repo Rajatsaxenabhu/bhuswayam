@@ -1,5 +1,5 @@
 from app.database.models.swayam import Workspace,Userdetails
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from app.database.crud.base.async_base import CrudBase
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.schema.swayam import Make_workspace
@@ -18,6 +18,25 @@ class Userdetails_Crud(CrudBase):
         super().__init__(db,Model)
         self.obj = None
 
-    
-    
+    async def get_photo_name(self,workspace_id:int) -> list[str]:
+        query=select(self.Model.Photo_Name).where(self.Model.workspace_id == workspace_id)
+        result = await self.db.execute(query)
+        return list(result.scalars().all())
 
+    async def get_qr_name(self,workspace_id:int) -> list[str]:
+        query=select(self.Model.QR_Code).where(self.Model.workspace_id == workspace_id)
+        result = await self.db.execute(query)
+        return list(result.scalars().all())
+    
+    async def get_works_user(self,workspace_id:int):
+        query=select(self.Model).where(self.Model.workspace_id == workspace_id)
+        result = await self.db.execute(query)
+        return list(result.scalars().all())
+
+    async def get_works_user_certificate(self,workspace_id:int):
+        query=select(self.Model).where(
+            self.Model.workspace_id == workspace_id,
+            func.lower(self.Model.Medal).not_in(["fail", "failed", "absent"]),
+        )
+        result = await self.db.execute(query)
+        return list(result.scalars().all())

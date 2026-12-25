@@ -43,3 +43,4 @@ itsdangerous
 aiofiles
 networkx
 httpx
+pypdfium2

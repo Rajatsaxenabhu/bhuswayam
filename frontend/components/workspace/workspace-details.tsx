@@ -2,12 +2,15 @@ import {
   CalendarClock,
   Check,
   CircleAlert,
+  CircleCheck,
+  Hammer,
   Loader,
   Lock,
   RotateCcw,
   type LucideIcon,
 } from "lucide-react";
 
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/format";
@@ -83,9 +86,24 @@ interface WorkspaceDetailsProps {
   steps: StepItem[];
   canReset: boolean;
   onReset: () => void;
+  canBuild: boolean;
+  building: boolean;
+  built: boolean;
+  buildWarning: string | null;
+  onBuild: () => void;
 }
 
-export function WorkspaceDetails({ workspace, steps, canReset, onReset }: WorkspaceDetailsProps) {
+export function WorkspaceDetails({
+  workspace,
+  steps,
+  canReset,
+  onReset,
+  canBuild,
+  building,
+  built,
+  buildWarning,
+  onBuild,
+}: WorkspaceDetailsProps) {
   const doneCount = steps.filter((step) => step.state === "validated").length;
   const percent = Math.round((doneCount / steps.length) * 100);
 
@@ -93,7 +111,7 @@ export function WorkspaceDetails({ workspace, steps, canReset, onReset }: Worksp
     <Card className="shrink-0 grow gap-0 rounded-2xl py-0 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
       <div className="flex flex-col gap-3 px-6 pt-6 pb-5">
         <span className="w-fit rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          Workspace created
+          {built ? "Workspace built" : "Workspace created"}
         </span>
         <h2 className="text-xl font-semibold tracking-tight break-words">{workspace.name}</h2>
         <p
@@ -130,7 +148,23 @@ export function WorkspaceDetails({ workspace, steps, canReset, onReset }: Worksp
         </ul>
       </div>
 
-      <div className="border-t border-border px-6 py-4">
+      <div className="flex flex-col gap-2 border-t border-border px-6 py-4">
+        {built ? (
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400">
+            <CircleCheck className="size-4 shrink-0" />
+            The workspace is built.
+          </p>
+        ) : (
+          canBuild && (
+            <>
+              {buildWarning && <p className="text-xs text-amber-600 dark:text-amber-400">{buildWarning}</p>}
+              <Button type="button" className="h-11 w-full rounded-[10px] font-semibold" disabled={building} onClick={onBuild}>
+                {building ? <Loader className="animate-spin" /> : <Hammer />}
+                {building ? "Building…" : "Build workspace"}
+              </Button>
+            </>
+          )
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -139,9 +173,15 @@ export function WorkspaceDetails({ workspace, steps, canReset, onReset }: Worksp
           className="w-full text-muted-foreground hover:text-foreground"
         >
           <RotateCcw />
-          Start over
+          {built ? "New workspace" : "Start over"}
         </Button>
       </div>
+      <LoadingOverlay
+        open={building}
+        icon={Hammer}
+        title="Building workspace"
+        description="Finishing your workspace. Keep this page open."
+      />
     </Card>
   );
 }

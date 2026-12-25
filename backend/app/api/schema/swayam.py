@@ -39,3 +39,23 @@ class User_csv_return(BaseModel):
     Semester:str
     Course_Coordinator_Name:str
     Week: str
+
+
+class PhotoValidateResp(BaseModel):
+    total_images: int
+    valid_images: int
+    invalid_images: int
+    expected_photos: int
+    matched_photos: int
+    missing_count: int
+    missing_photos: list[str]
+
+
+class QrValidateResp(BaseModel):
+    total_qr: int
+    valid_qr: int
+    invalid_qr: int
+    expected_qr: int
+    matched_qr: int
+    missing_count: int
+    missing_qr: list[str]

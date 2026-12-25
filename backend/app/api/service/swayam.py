@@ -11,6 +11,8 @@ import glob
 import zipfile
 from collections import Counter
 from app.database.crud.swayam_crud import Workspace_Crud ,Userdetails_Crud
+from app.api.service.celery.bhucertificate import generate_certificate
+from app.utils.name import Unique_name
 
 class Upload_files:
     def __init__(self):
@@ -208,47 +210,141 @@ class workspace:
         ]
         await Userdetails_Crud(db).create_many(user_data)
 
-    async def validate_pics(self,db:AsyncSession,workspace_id:int):
-        workspace_obj=await Workspace_Crud(db).get(workspace_id)
-        user_zip_path = Path(workspace_obj.storage_path) / "student.zip"
-        if not os.path.isfile(user_zip_path):
-            raise FileNotFoundError("ZIP file not found!")
-        folder_path = os.path.splitext(user_zip_path)[0]
-        os.makedirs(folder_path, exist_ok=True)
 
-        with zipfile.ZipFile(user_zip_path, "r") as zip_ref:
-            zip_ref.extractall(folder_path)
-        extensions = ["jpg", "jpeg", "png"]
+    @staticmethod
+    def _file_key(name: str, valid_extensions: set[str]) -> str:
+        path = Path(name.strip())
+        return (path.stem if path.suffix.lower() in valid_extensions else path.name).lower()
 
-        file_counts = Counter({ext: 0 for ext in extensions})
-        for root, _, files in os.walk(folder_path):
+    def _index_files(self, folder: Path, valid_extensions: set[str]) -> dict[str, str]:
+        if not folder.is_dir():
+            return {}
+        return {
+            self._file_key(path.name, valid_extensions): path.name
+            for path in folder.iterdir()
+            if path.suffix.lower() in valid_extensions
+        }
+
+    @staticmethod
+    def _check_zip(zip_path: Path, target_path: Path, valid_extensions: set[str], names: list[str]) -> dict:
+        extract_path = target_path.with_name(f"{target_path.name}_extracted")
+
+        shutil.rmtree(extract_path, ignore_errors=True)
+        shutil.rmtree(target_path, ignore_errors=True)
+        extract_path.mkdir(parents=True, exist_ok=True)
+        target_path.mkdir(parents=True, exist_ok=True)
+
+        with zipfile.ZipFile(zip_path, "r") as zip_ref:
+            zip_ref.extractall(extract_path)
+
+        valid = 0
+        invalid = 0
+        found_files = []
+
+        for root, _, files in os.walk(extract_path):
             for file in files:
-                ext = os.path.splitext(file)[1].lower().lstrip(".")
+                source_path = Path(root) / file
 
-                if ext:
-                    file_counts[ext] += 1
+                if source_path.suffix.lower() in valid_extensions:
+                    destination_path = target_path / file
 
-        print(dict(file_counts))
+                    if destination_path.exists():
+                        destination_path = target_path / f"{source_path.stem}_{valid}{source_path.suffix}"
 
+                    shutil.copy2(source_path, destination_path)
+                    found_files.append(file)
+                    valid += 1
 
-    async def validate_qr(self,db:AsyncSession,workspace_id:int):
-        workspace_obj=await Workspace_Crud(db).get(workspace_id)
-        user_zip_path = Path(workspace_obj.storage_path) / "user_qr.zip"
-        if not os.path.isfile(user_zip_path):
+                else:
+                    invalid += 1
+        shutil.rmtree(extract_path)
+
+        expected = {workspace._file_key(name, valid_extensions): name for name in names}
+        available = {workspace._file_key(file, valid_extensions): file for file in found_files}
+        missing = sorted(name for key, name in expected.items() if key not in available)
+
+        return {
+            "total": valid + invalid,
+            "valid": valid,
+            "invalid": invalid,
+            "expected": len(expected),
+            "matched": len(expected) - len(missing),
+            "missing": missing,
+
+        }
+
+    async def validate_pics(self, db: AsyncSession, workspace_id: int):
+
+        workspace_obj = await Workspace_Crud(db).get(workspace_id)
+        photo_names = await Userdetails_Crud(db).get_photo_name(workspace_id)
+        workspace_path = Path(workspace_obj.storage_path)
+        user_zip_path = workspace_path / "student.zip"
+
+        if not user_zip_path.is_file():
             raise FileNotFoundError("ZIP file not found!")
-        folder_path = os.path.splitext(user_zip_path)[0]
-        os.makedirs(folder_path, exist_ok=True)
 
-        with zipfile.ZipFile(user_zip_path, "r") as zip_ref:
-            zip_ref.extractall(folder_path)
-        extensions = ["jpg", "jpeg", "png"]
+        if not photo_names:
+            raise HTTPException(status_code=400, detail="Confirm the student data before validating the photos.")
 
-        file_counts = Counter({ext: 0 for ext in extensions})
-        for root, _, files in os.walk(folder_path):
-            for file in files:
-                ext = os.path.splitext(file)[1].lower().lstrip(".")
+        result = self._check_zip(user_zip_path, workspace_path / "student", {".jpg", ".jpeg"}, photo_names)
 
-                if ext:
-                    file_counts[ext] += 1
+        return {
+            "total_images": result["total"],
+            "valid_images": result["valid"],
+            "invalid_images": result["invalid"],
+            "expected_photos": result["expected"],
+            "matched_photos": result["matched"],
+            "missing_count": len(result["missing"]),
+            "missing_photos": result["missing"],
 
-        print(dict(file_counts))
+        }
+
+    async def validate_qr(self, db: AsyncSession, workspace_id: int):
+
+        workspace_obj = await Workspace_Crud(db).get(workspace_id)
+        qr_names = await Userdetails_Crud(db).get_qr_name(workspace_id)
+        workspace_path = Path(workspace_obj.storage_path)
+        user_zip_path = workspace_path / "user_qr.zip"
+
+        if not user_zip_path.is_file():
+            raise FileNotFoundError("ZIP file not found!")
+
+        if not qr_names:
+            raise HTTPException(status_code=400, detail="Confirm the student data before validating the QR codes.")
+
+        result = self._check_zip(user_zip_path, workspace_path / "user_qr", {".png"}, qr_names)
+
+        return {
+            "total_qr": result["total"],
+            "valid_qr": result["valid"],
+            "invalid_qr": result["invalid"],
+            "expected_qr": result["expected"],
+            "matched_qr": result["matched"],
+            "missing_count": len(result["missing"]),
+            "missing_qr": result["missing"],
+        }
+
+    async def complete_workspace(self,db:AsyncSession,workspace_id:int):
+        workspace_obj = await Workspace_Crud(db).get(workspace_id)
+        workspace_path=Path(shutil.move(Path(workspace_obj.storage_path),setting_obj.STORE_DIR))
+        await Workspace_Crud(db).update({
+                        "id":workspace_id,
+                        "storage_path":str(workspace_path),
+                        "is_valid":True})
+        users = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
+        photos = self._index_files(workspace_path / "student", {".jpg", ".jpeg"})
+        qr_codes = self._index_files(workspace_path / "user_qr", {".png"})
+        update_user=[]
+        for user in users:
+            photo = photos.get(self._file_key(user.Photo_Name, {".jpg", ".jpeg"}))
+            qr = qr_codes.get(self._file_key(user.QR_Code, {".png"}))
+            update_user.append({
+                "id":user.id,
+                "Photo_path": str((workspace_path / "student" / photo).resolve()) if photo else None,
+                "QR_path": str((workspace_path / "user_qr" / qr).resolve()) if qr else None
+            })
+
+        await Userdetails_Crud(db).update_many(update_user)
+        # print({column.name: getattr(users[0], column.name) for column in users[0].__table__.columns})
+        # temp_path=Path(workspace_obj.storage_path)/"certificate"/Unique_name.unique_with_ext("pdf")
+        # generate_certificate(users[578],temp_path)

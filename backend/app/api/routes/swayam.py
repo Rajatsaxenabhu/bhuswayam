@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status,UploadFile,File,Header
 from fastapi.responses import FileResponse
-from app.api.schema.swayam import Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, WorkspaceValid
+from app.api.schema.swayam import Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, WorkspaceValid, PhotoValidateResp, QrValidateResp
 from app.utils.exception import validate
 from app.database.config.dependency import db_read,db_write
 from app.api.service.swayam import Upload_files,workspace
@@ -47,12 +47,17 @@ async def workspace_valid(db:db_write,payload:WorkspaceValid):
     await workspace().save_details(db,payload.work_id)
 
 # student pic api
-@router.post("/student_pic_valid",status_code=status.HTTP_201_CREATED)
+@router.post("/student_pic_valid",status_code=status.HTTP_201_CREATED,response_model=PhotoValidateResp)
 async def student_pic_valid(db:db_read,payload:WorkspaceValid):
     """ validate users detail done """
     return await workspace().validate_pics(db,payload.work_id)
 
-@router.post("/qr_valid",status_code=status.HTTP_201_CREATED)
-async def student_pic_valid(db:db_read,payload:WorkspaceValid):
+@router.post("/qr_valid",status_code=status.HTTP_201_CREATED,response_model=QrValidateResp)
+async def qr_valid(db:db_read,payload:WorkspaceValid):
     """ validate qr detail done """
     return await workspace().validate_qr(db,payload.work_id)
+
+@router.post("/complete_workspace",status_code=status.HTTP_201_CREATED)
+async def complete_valid(db:db_write,payload:WorkspaceValid):
+    """ complete workspace """
+    return await workspace().complete_workspace(db,payload.work_id)

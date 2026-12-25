@@ -88,8 +88,10 @@ class CrudBase:
         await self.db.refresh(obj)
         return obj
 
-    async def update_many(self):
-        pass
+    async def update_many(self,obj: list):
+        for i in obj:
+            await self.update(i)
+
 
     async def create_many(self, obj: list):
         for i in obj:

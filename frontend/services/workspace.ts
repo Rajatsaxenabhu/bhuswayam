@@ -84,21 +84,67 @@ export async function validateUserDetails(workspaceId: number): Promise<CsvValid
 export const VALIDATE_STUDENT_PICS_ENDPOINT = "/api/bhu_swayam/student_pic_valid";
 export const VALIDATE_STUDENT_QR_ENDPOINT = "/api/bhu_swayam/qr_valid";
 
-export type ZipValidationReport = unknown;
+export interface ZipValidationReport {
+  total: number;
+  invalid: number;
+  expected: number;
+  matched: number;
+  missing: string[];
+  extra: string[];
+}
 
-async function validateZip(endpoint: string, workspaceId: number): Promise<ZipValidationReport> {
-  const { message } = await api.post<ZipValidationReport>(endpoint, {
+async function validateZip(
+  endpoint: string,
+  workspaceId: number,
+  keys: { total: string; invalid: string; expected: string; matched: string; missing: string; extra: string },
+): Promise<ZipValidationReport> {
+  const { message } = await api.post<Record<string, unknown>>(endpoint, {
     body: { work_id: workspaceId },
   });
-  return message ?? null;
+  if (!message || typeof message[keys.expected] !== "number") {
+    throw new Error("The server did not return validation results.");
+  }
+  const count = (key: string) => Number(message[key] ?? 0);
+  const list = (key: string) => (Array.isArray(message[key]) ? (message[key] as unknown[]).map(String) : []);
+  return {
+    total: count(keys.total),
+    invalid: count(keys.invalid),
+    expected: count(keys.expected),
+    matched: count(keys.matched),
+    missing: list(keys.missing),
+    extra: list(keys.extra),
+  };
 }
 
 export function validateStudentPics(workspaceId: number) {
-  return validateZip(VALIDATE_STUDENT_PICS_ENDPOINT, workspaceId);
+  return validateZip(VALIDATE_STUDENT_PICS_ENDPOINT, workspaceId, {
+    total: "total_images",
+    invalid: "invalid_images",
+    expected: "expected_photos",
+    matched: "matched_photos",
+    missing: "missing_photos",
+    extra: "extra_photos",
+  });
 }
 
 export function validateStudentQr(workspaceId: number) {
-  return validateZip(VALIDATE_STUDENT_QR_ENDPOINT, workspaceId);
+  return validateZip(VALIDATE_STUDENT_QR_ENDPOINT, workspaceId, {
+    total: "total_qr",
+    invalid: "invalid_qr",
+    expected: "expected_qr",
+    matched: "matched_qr",
+    missing: "missing_qr",
+    extra: "extra_qr",
+  });
+}
+
+export const COMPLETE_WORKSPACE_ENDPOINT = "/api/bhu_swayam/complete_workspace";
+
+export async function completeWorkspace(workspaceId: number): Promise<unknown> {
+  const { message } = await api.post<unknown>(COMPLETE_WORKSPACE_ENDPOINT, {
+    body: { work_id: workspaceId },
+  });
+  return message;
 }
 
 export async function confirmUserDetails(workspaceId: number): Promise<unknown> {

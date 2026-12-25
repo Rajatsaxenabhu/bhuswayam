@@ -1,12 +1,23 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { PageBackdrop } from "@/components/page-backdrop";
 import { PageHeader } from "@/components/page-header";
+import { Spinner } from "@/components/ui/spinner";
 import { WorkspaceFlow } from "@/components/workspace/workspace-flow";
 
 export const metadata: Metadata = { title: "Workspace | BHU Certificates" };
 
-export default function WorkspacePage() {
+type SearchParams = Promise<{ id?: string }>;
+
+async function WorkspaceLoader({ searchParams }: { searchParams: SearchParams }) {
+  const id = Number((await searchParams).id);
+  const loadId = Number.isInteger(id) && id > 0 ? id : undefined;
+
+  return <WorkspaceFlow key={loadId ?? "new"} loadId={loadId} />;
+}
+
+export default function WorkspacePage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <PageBackdrop />
@@ -15,7 +26,16 @@ export default function WorkspacePage() {
           title="Workspace"
           description="Create a workspace, then upload its files."
         />
-        <WorkspaceFlow />
+        <Suspense
+          fallback={
+            <div role="status" className="flex flex-1 items-center justify-center gap-3 py-16 text-muted-foreground">
+              <Spinner />
+              Loading workspace…
+            </div>
+          }
+        >
+          <WorkspaceLoader searchParams={searchParams} />
+        </Suspense>
       </main>
     </>
   );

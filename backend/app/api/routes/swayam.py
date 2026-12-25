@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status,UploadFile,File,Header
 from fastapi.responses import FileResponse
-from app.api.schema.swayam import Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, WorkspaceValid, PhotoValidateResp, QrValidateResp
+from app.api.schema.swayam import Dash_workspace, LoadWorkspace, Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, WorkspaceValid, PhotoValidateResp, QrValidateResp
 from app.utils.exception import validate
 from app.database.config.dependency import db_read,db_write
 from app.api.service.swayam import Upload_files,workspace
@@ -13,6 +13,15 @@ router = APIRouter()
 async def new_workspace(db: db_write,payload:Make_workspace):
     return await workspace().new_workspace(db,payload)
 
+@router.get("/dashboard", status_code=status.HTTP_201_CREATED,response_model=Dash_workspace)
+@validate
+async def dash_workspace(db: db_read):
+    return await workspace().dashboard(db)
+
+@router.post("/load_workspace", status_code=status.HTTP_201_CREATED,response_model=list[User_csv_return])
+@validate
+async def load_workspace(db: db_read,payload:LoadWorkspace):
+    return await workspace().load_workspace(db,payload)
 
 
 @router.post("/upload_data_chunk",status_code=status.HTTP_201_CREATED)
@@ -61,3 +70,4 @@ async def qr_valid(db:db_read,payload:WorkspaceValid):
 async def complete_valid(db:db_write,payload:WorkspaceValid):
     """ complete workspace """
     return await workspace().complete_workspace(db,payload.work_id)
+

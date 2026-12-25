@@ -11,6 +11,57 @@ export interface Workspace {
   name: string;
   description: string | null;
   createdAt: Date;
+  built?: boolean;
+}
+
+export const DASHBOARD_ENDPOINT = "/api/bhu_swayam/dashboard";
+
+export interface Dashboard {
+  workspaces: Workspace[];
+  students: number;
+  passed: number;
+  failed: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+}
+
+interface DashboardResponse {
+  workspace: {
+    id: number;
+    name: string;
+    description: string | null;
+    is_valid: boolean;
+    created_at: string;
+  }[];
+  user: number;
+  passed_user: number;
+  failed_user: number;
+  gold_user: number;
+  silver_user: number;
+  bronze_user: number;
+}
+
+export async function getDashboard(signal?: AbortSignal): Promise<Dashboard> {
+  const { message } = await api.get<DashboardResponse>(DASHBOARD_ENDPOINT, { signal });
+  if (!message || !Array.isArray(message.workspace)) {
+    throw new Error("The server did not return dashboard data.");
+  }
+  return {
+    students: message.user,
+    passed: message.passed_user,
+    failed: message.failed_user,
+    gold: message.gold_user,
+    silver: message.silver_user,
+    bronze: message.bronze_user,
+    workspaces: message.workspace.map((item) => ({
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      createdAt: new Date(item.created_at),
+      built: item.is_valid,
+    })),
+  };
 }
 
 function extractWorkspaceId(data: unknown): number | null {
@@ -151,5 +202,39 @@ export async function confirmUserDetails(workspaceId: number): Promise<unknown> 
   const { message } = await api.post<unknown>(CONFIRM_USER_DETAILS_ENDPOINT, {
     body: { work_id: workspaceId },
   });
+  return message;
+}
+
+export const LOAD_WORKSPACE_ENDPOINT = "/api/bhu_swayam/load_workspace";
+
+export interface Student {
+  "S.No": number;
+  Name: string;
+  AppNo: string;
+  RollNo: string;
+  Course_Code: string;
+  Course_Name: string;
+  Internal_Marks: string;
+  External_Marks: string;
+  Total_Percentage: string;
+  Medal: string;
+  Institue_Name: string;
+  Credits: string;
+  Semester: string;
+  Course_Coordinator_Name: string;
+  Week: string;
+}
+
+export async function loadWorkspaceStudents(
+  workspaceId: number,
+  page: number,
+  pageSize: number,
+  signal?: AbortSignal,
+): Promise<Student[]> {
+  const { message } = await api.post<Student[]>(LOAD_WORKSPACE_ENDPOINT, {
+    body: { work_id: workspaceId, all_data: false, page, page_size: pageSize },
+    signal,
+  });
+  if (!Array.isArray(message)) throw new Error("The server did not return student data.");
   return message;
 }

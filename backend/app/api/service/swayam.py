@@ -1,7 +1,7 @@
 from pathlib import Path
 import shutil
 import uuid
-from app.api.schema.swayam import Make_workspace
+from app.api.schema.swayam import LoadWorkspace, Make_workspace
 from fastapi import HTTPException, UploadFile
 from app.conf.settings import setting_obj
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,10 +9,7 @@ import os
 import pandas as pd
 import glob
 import zipfile
-from collections import Counter
 from app.database.crud.swayam_crud import Workspace_Crud ,Userdetails_Crud
-from app.api.service.celery.bhucertificate import generate_certificate
-from app.utils.name import Unique_name
 
 class Upload_files:
     def __init__(self):
@@ -89,9 +86,25 @@ class workspace:
         new_payload["storage_path"] = str(new_path)
         return await Workspace_Crud(db).make_workspace(new_payload)
 
+    async def dashboard(self,db:AsyncSession):
+        work_count=await  Workspace_Crud(db).get_workspace()
+        medals=await Userdetails_Crud(db).get_medal_counts()
+        total=sum(medals.values())
+        failed=sum(medals.get(name,0) for name in ("fail","failed","absent"))
+        return {
+            "workspace":work_count,
+            "user":total,
+            "passed_user":total-failed,
+            "failed_user":failed,
+            "gold_user":medals.get("gold",0),
+            "silver_user":medals.get("silver",0),
+            "bronze_user":medals.get("bronze",0),
+        }
+     
 
-
-    
+    async def load_workspace(self,db:AsyncSession,payload:LoadWorkspace):
+        return await Userdetails_Crud(db).get_works_user(
+            payload.work_id,payload.all_data,payload.page,payload.page_size)
 
     @staticmethod
     def _read_raw(path: str, **kwargs) -> pd.DataFrame:

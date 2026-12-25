@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 
 class Make_workspace(BaseModel):
@@ -11,6 +11,14 @@ class Get_workspace(Make_workspace):
     modified_at:datetime
     created_at:datetime
 
+class Dash_workspace(BaseModel):
+    workspace:list[Get_workspace]
+    user:int
+    passed_user:int
+    failed_user:int
+    gold_user:int
+    silver_user:int
+    bronze_user:int
 
 class Chunkcomplete(BaseModel):
     upload_id: str
@@ -21,8 +29,15 @@ class Chunkcomplete(BaseModel):
 class WorkspaceValid(BaseModel):
     work_id:int
 
+class LoadWorkspace(BaseModel):
+    work_id:int
+    all_data: bool = True
+    page: int = 1
+    page_size: int = 5
+
 class User_csv_return(BaseModel):
     workspace_id:int
+    id:int = Field(serialization_alias="S.No")
     Name: str
     AppNo: str
     RollNo: str

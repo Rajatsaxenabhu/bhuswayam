@@ -1,11 +1,15 @@
 "use client";
 
-import { FileSpreadsheet, FolderUp, Images, QrCode } from "lucide-react";
+import { CircleCheck, FileSpreadsheet, FolderUp, Images, QrCode } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { CreateWorkspaceForm } from "@/components/workspace/create-workspace-form";
 import { FileCircle, type SlotStatus } from "@/components/workspace/file-circle";
 import { SampleCsvButton } from "@/components/workspace/sample-csv-button";
@@ -27,6 +31,7 @@ import {
 import {
   completeWorkspace,
   confirmUserDetails,
+  getDashboard,
   validateStudentPics,
   validateStudentQr,
   validateUserDetails,
@@ -77,8 +82,10 @@ const STEP_TEXT: Record<SlotKey, { upload: string; select: string; done: string 
   },
 };
 
-export function WorkspaceFlow() {
+export function WorkspaceFlow({ loadId }: { loadId?: number }) {
+  const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [loading, setLoading] = useState(loadId !== undefined);
   const [slots, setSlots] = useState<SlotMap>(initialSlots);
   const [running, setRunning] = useState<SlotKey | null>(null);
   const [validating, setValidating] = useState(false);
@@ -96,6 +103,26 @@ export function WorkspaceFlow() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  useEffect(() => {
+    if (loadId === undefined) return;
+    const controller = new AbortController();
+    getDashboard(controller.signal)
+      .then(({ workspaces }) => {
+        const found = workspaces.find((item) => item.id === loadId);
+        if (!found) throw new Error("That workspace was not found.");
+        setWorkspace(found);
+        setConfirmed(Boolean(found.built));
+        setBuilt(Boolean(found.built));
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) toast.error(getUploadErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [loadId]);
+
   function patchSlot(key: SlotKey, patch: Partial<SlotState>) {
     slotsRef.current = {
       ...slotsRef.current,
@@ -112,6 +139,7 @@ export function WorkspaceFlow() {
     setZipResults({ images: null, qr: null });
     setBuilt(false);
     setWorkspace(null);
+    if (loadId !== undefined) router.replace("/workspace");
   }
 
   async function validate() {
@@ -244,6 +272,7 @@ export function WorkspaceFlow() {
     !workspace || (key === "images" && !confirmed) || (key === "qr" && !zipResults.images);
 
   const stateOf = (key: SlotKey, validated: boolean): StepState => {
+    if (built) return "validated";
     if (lockedFor(key)) return "locked";
     if (validated) return "validated";
     if (running === key || ["uploading", "merging"].includes(slots[key].status)) return "uploading";
@@ -257,6 +286,15 @@ export function WorkspaceFlow() {
     { key: "images", title: "Photos", icon: Images, state: stateOf("images", zipResults.images !== null) },
     { key: "qr", title: "QR codes", icon: QrCode, state: stateOf("qr", zipResults.qr !== null) },
   ];
+
+  if (loading) {
+    return (
+      <div role="status" className="flex flex-1 items-center justify-center gap-3 py-16 text-muted-foreground">
+        <Spinner />
+        Loading workspace…
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-6 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
@@ -280,6 +318,15 @@ export function WorkspaceFlow() {
 
       <div className="relative flex min-w-0 flex-col gap-6 lg:min-h-0 lg:overflow-y-auto lg:*:shrink-0">
 
+      {built && !report ? (
+        <Card className="items-center justify-center gap-3 rounded-2xl px-6 py-16 text-center lg:grow ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
+          <CircleCheck className="size-10 text-emerald-600 dark:text-emerald-400" strokeWidth={1.5} />
+          <h2 className="font-semibold tracking-tight">This workspace is built</h2>
+          <Link href={`/workspacedetails?id=${workspace?.id}`} className={buttonVariants({ variant: "outline" })}>
+            View students
+          </Link>
+        </Card>
+      ) : (
       <Card className="min-w-0 gap-0 rounded-2xl py-0 lg:grow ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
         <CardHeading
           className="border-b border-border"
@@ -350,6 +397,7 @@ export function WorkspaceFlow() {
           />
         </div>
       </Card>
+      )}
 
       {(uploaded("data") || report) && (
         <div className="min-w-0">

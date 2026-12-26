@@ -1,8 +1,8 @@
 """new update
 
-Revision ID: 1b90d6de32ff
+Revision ID: c75c4cdbaf43
 Revises: 
-Create Date: 2026-12-26 00:41:04.123269
+Create Date: 2026-12-26 04:51:57.646212
 
 """
 from typing import Sequence, Union
@@ -13,7 +13,7 @@ import geoalchemy2
 
 
 # revision identifiers, used by Alembic.
-revision: str = '1b90d6de32ff'
+revision: str = 'c75c4cdbaf43'
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -53,6 +53,7 @@ def upgrade() -> None:
     sa.Column('Week', sa.String(length=20), nullable=False),
     sa.Column('Photo_path', sa.String(length=255), nullable=True),
     sa.Column('QR_path', sa.String(length=255), nullable=True),
+    sa.Column('Certificate_path', sa.String(length=255), nullable=True),
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('modified_at', sa.DateTime(), nullable=False),

@@ -52,3 +52,7 @@ Thumbs.db
 /backend/store
 /backend/media
 /backend/media.zip
+# Microsoft fonts, not to be committed
+/backend/fonts/cambria*
+/backend/fonts/calibri*
+/backend/fonts/GARA*

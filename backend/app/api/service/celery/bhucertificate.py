@@ -55,16 +55,28 @@ BORDER = Color(51 / 255, 55 / 255, 142 / 255)
 BAR = Color(46 / 255, 109 / 255, 176 / 255)
 TEXT = Color(0.08, 0.08, 0.08)
 
-BOLD, REGULAR, ITALIC, SANS = "Caladea-Bold", "Caladea-Regular", "EBGaramond-Italic", "Carlito-Regular"
+BOLD, REGULAR, ITALIC, SANS = "Cambria-Bold", "Cambria", "Garamond-Italic", "Calibri"
 
 
-def _font_path(filename: str) -> Path:
-    path = FONTS_DIR / filename
-    return path if path.is_file() else BACKEND / "fonts" / filename
+FONT_FILES = {
+    BOLD: ("cambriab.ttf",),
+    REGULAR: ("cambria.ttc",),
+    ITALIC: ("garait.ttf",),
+    SANS: ("calibri.ttf",),
+}
 
 
-for font in (BOLD, REGULAR, ITALIC, SANS):
-    pdfmetrics.registerFont(TTFont(font, str(_font_path(f"{font}.ttf"))))
+def _font_path(filenames: tuple[str, ...]) -> Path:
+    found = {
+        path.name.lower(): path
+        for folder in (BACKEND / "fonts", FONTS_DIR, IMAGES.parent / "fonts")
+        for path in folder.glob("*")
+    }
+    return next(found[name.lower()] for name in filenames if name.lower() in found)
+
+
+for font, filenames in FONT_FILES.items():
+    pdfmetrics.registerFont(TTFont(font, str(_font_path(filenames))))
 
 
 def generate_certificate(user, output_path) -> Path:
@@ -121,15 +133,15 @@ def _draw(page, data):
 
     _text(page, 1092, 372, "SWAYAM ONLINE COURSE CERTIFICATION", BOLD, 60.7, NAVY, max_width=1700)
     _text(page, 1102, 417, "(Funded by the MoE, Govt.of India)", SANS, 38.4)
-    _text(page, 1117, 556, "This Certificate is awarded to", ITALIC, 43.5)
+    _text(page, 1117, 556, "This Certificate is awarded to", ITALIC, 49.4)
     _text(page, 1117, 635, data["Name"], BOLD, 45.8)
-    _text(page, 1097, 730, "for Successfully completing the course", ITALIC, 43.7)
+    _text(page, 1097, 730, "for Successfully completing the course", ITALIC, 49.6)
     _text(page, 1071, 797, data["Course_Name"], BOLD, 45.5)
-    _text(page, 1092, 889, "offered by", ITALIC, 42.4)
+    _text(page, 1092, 889, "offered by", ITALIC, 50)
     _text(page, 1092, 942, data["Course_Coordinator_Name"], BOLD, 45)
 
     score = data["Total_Percentage"].rstrip("% ") + "%"
-    _line(page, 1003, 1032, [("with a consolidated score of  ", ITALIC, 43.9), (score, BOLD, 44.7)], TEXT, 1300)
+    _line(page, 1003, 1032, [("with a consolidated score of  ", ITALIC, 49.6), (score, BOLD, 44.7)], TEXT, 1300)
 
     _draw_marks(page, data)
     _draw_photo(page, data.get("Photo_path"))
@@ -139,19 +151,19 @@ def _draw(page, data):
         _image(page, medal, 1890, 776, 150, 226)
 
     if data.get("QR_path") and Path(data["QR_path"]).is_file():
-        _image(page, data["QR_path"], 994, 1271, 173, 173)
+        _image(page, data["QR_path"], 149, 1273, 172, 172)
 
     session = re.sub(r"\s*session$", "", data["Semester"], flags=re.I)
-    _text(page, 1092, 1485, f"{session} Session", BOLD, 31.6, max_width=420)
-    _text(page, 1092, 1522, f"({data['Week']} week course)", REGULAR, 31, max_width=420)
+    _text(page, 248, 1485, f"{session} Session", BOLD, 31.6, max_width=420)
+    _text(page, 248, 1522, f"({data['Week']} week course)", REGULAR, 31, max_width=420)
 
     _signer(
-        page, 385, Assets.national_signature, "Prof. Ashutosh Mohan",
+        page, 1809, Assets.national_signature, "Prof. Ashutosh Mohan",
         "National Coordinator, INI-SWAYAM", "Banaras Hindu University, Varanasi",
     )
     if Institute.signer_name:
         _signer(
-            page, 1800, Institute.signature, Institute.signer_name,
+            page, 1092, Institute.signature, Institute.signer_name,
             Institute.signer_title, Institute.signer_place,
         )
 
@@ -173,10 +185,10 @@ def _signer(page, center, signature, name, title, place):
 def _draw_marks(page, data):
     edges = [483, 845, 1092, 1454, 1701]
     cells = [
-        ("Online Assignments", 44.2),
-        (data["Internal_Marks"], 55.2),
-        ("Proctored Exam", 46),
-        (data["External_Marks"], 55.2),
+        ("Online Assignments", 49.4),
+        (data["Internal_Marks"], 53),
+        ("Proctored Exam", 50),
+        (data["External_Marks"], 53),
     ]
     page.setStrokeColor(black)
     page.setLineWidth(1.5)
@@ -190,20 +202,7 @@ def _draw_photo(page, photo_path):
     bottom = HEIGHT - top - height
 
     if photo_path and Path(photo_path).is_file():
-        image = ImageReader(photo_path)
-        image_width, image_height = image.getSize()
-        scale = max(width / image_width, height / image_height)
-        new_width, new_height = image_width * scale, image_height * scale
-
-        page.saveState()
-        clip = page.beginPath()
-        clip.rect(left, bottom, width, height)
-        page.clipPath(clip, stroke=0)
-        page.drawImage(
-            image, left - (new_width - width) / 2, bottom - (new_height - height) * 0.9,
-            new_width, new_height,
-        )
-        page.restoreState()
+        page.drawImage(ImageReader(str(photo_path)), left, bottom, width, height)
 
     page.setStrokeColor(black)
     page.setLineWidth(5)

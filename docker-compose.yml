@@ -2,43 +2,43 @@ name: bhu-swayam
 
 
 services:
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel run
-    restart: unless-stopped
-    environment:
-      - TUNNEL_TOKEN=eyJhIjoiMjFhMWIxODZmN2VlYmYyYmExMjM0MmJmYTI5YzBjYjMiLCJ0IjoiZjQ4ZmM5N2QtYzg5OS00MzUxLWFhMmYtZmU4YWYwMTMyNTA2IiwicyI6Ik9HUXdaR0l3TnpndFpEUXhPQzAwWW1VMExXSTJNMlF0T0RBMFlXSmlPRFZpTWpVdyJ9
-    networks:
-      - swayamtraefik_proxy
-    depends_on:
-      - traefik
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel run
+  #   restart: unless-stopped
+  #   environment:
+  #     - TUNNEL_TOKEN=eyJhIjoiMjFhMWIxODZmN2VlYmYyYmExMjM0MmJmYTI5YzBjYjMiLCJ0IjoiZjQ4ZmM5N2QtYzg5OS00MzUxLWFhMmYtZmU4YWYwMTMyNTA2IiwicyI6Ik9HUXdaR0l3TnpndFpEUXhPQzAwWW1VMExXSTJNMlF0T0RBMFlXSmlPRFZpTWpVdyJ9
+  #   networks:
+  #     - swayamtraefik_proxy
+  #   depends_on:
+  #     - traefik
 
-  traefik:
-    image: traefik:v3.8.3
-    ports:
-      - "80:80"
-      - "8080:8080"
-    environment:
-      - TZ=Asia/Kolkata
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - swayamdevelopment
-      - swayamtraefik_proxy
-    depends_on:
-      - frontend
-      - backend
-    command:
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.websecure.http.tls=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--providers.docker.constraints=Label(`com.docker.compose.project`, `bhu-swayam`)"
-      - "--api.insecure=true"
-      - "--log.level=INFO"
-      - "--accesslog=true"
-      - "--metrics.prometheus=true"
+  # traefik:
+  #   image: traefik:v3.8.3
+  #   ports:
+  #     - "80:80"
+  #     - "8080:8080"
+  #   environment:
+  #     - TZ=Asia/Kolkata
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock
+  #   networks:
+  #     - swayamdevelopment
+  #     - swayamtraefik_proxy
+  #   depends_on:
+  #     - frontend
+  #     - backend
+  #   command:
+  #     - "--entrypoints.web.address=:80"
+  #     - "--entrypoints.websecure.address=:443"
+  #     - "--entrypoints.websecure.http.tls=true"
+  #     - "--providers.docker=true"
+  #     - "--providers.docker.exposedbydefault=false"
+  #     - "--providers.docker.constraints=Label(`com.docker.compose.project`, `bhu-swayam`)"
+  #     - "--api.insecure=true"
+  #     - "--log.level=INFO"
+  #     - "--accesslog=true"
+  #     - "--metrics.prometheus=true"
 
 
   database:
@@ -120,22 +120,22 @@ services:
 
 
 
-  frontend:
-    build:
-      context: ./frontend/
-      dockerfile: dockerfile.frontend
-    networks:
-      - swayamtraefik_proxy
-    volumes:
-      - ./frontend:/app:z
-    command: sh -c "npm run build && npm start"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.frontend.rule=Host(`app.kalkico.in`)"
-      - "traefik.http.routers.frontend.entrypoints=web"
-      - "traefik.http.services.frontend.loadbalancer.server.port=3000"
-    depends_on:
-      - backend
+  # frontend:
+  #   build:
+  #     context: ./frontend/
+  #     dockerfile: dockerfile.frontend
+  #   networks:
+  #     - swayamtraefik_proxy
+  #   volumes:
+  #     - ./frontend:/app:z
+  #   command: sh -c "npm run build && npm start"
+  #   labels:
+  #     - "traefik.enable=true"
+  #     - "traefik.http.routers.frontend.rule=Host(`app.kalkico.in`)"
+  #     - "traefik.http.routers.frontend.entrypoints=web"
+  #     - "traefik.http.services.frontend.loadbalancer.server.port=3000"
+  #   depends_on:
+  #     - backend
 
   celery:
     build:

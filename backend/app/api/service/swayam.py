@@ -10,6 +10,8 @@ import pandas as pd
 import glob
 import zipfile
 from app.database.crud.swayam_crud import Workspace_Crud ,Userdetails_Crud
+from app.api.service.celery.bhucertificate import generate_certificate
+from app.utils.name import Unique_name
 
 class Upload_files:
     def __init__(self):
@@ -358,6 +360,16 @@ class workspace:
             })
 
         await Userdetails_Crud(db).update_many(update_user)
-        # print({column.name: getattr(users[0], column.name) for column in users[0].__table__.columns})
-        # temp_path=Path(workspace_obj.storage_path)/"certificate"/Unique_name.unique_with_ext("pdf")
-        # generate_certificate(users[578],temp_path)
+        # call inside the celery 
+        update_user=[]
+        
+        users = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
+        for user in users:
+            if user.id%1000==0:
+                temp_path=Path(workspace_obj.storage_path)/"certificate"/Unique_name.unique_with_ext("pdf")
+                generate_certificate(user,temp_path)
+                update_user.append({
+                    "id":user.id,
+                    "Certificate_path":str(temp_path)
+                })
+        await Userdetails_Crud(db).update_many(update_user)

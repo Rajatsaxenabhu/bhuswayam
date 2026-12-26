@@ -49,3 +49,4 @@ class Userdetails(Base):
     Week: Mapped[str] = mapped_column(String(20), nullable=False)
     Photo_path: Mapped[str] = mapped_column(String(255), nullable=True)
     QR_path: Mapped[str] = mapped_column(String(255), nullable=True)
+    Certificate_path:Mapped[str] = mapped_column(String(255), nullable=True)

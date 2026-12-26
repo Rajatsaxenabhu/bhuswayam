@@ -53,9 +53,10 @@ const columns = (offset: number): DataTableColumn<Student>[] => [
   { key: "Week", header: "Weeks", cell: (row) => row.Week, className: NUMBER },
   { key: "Semester", header: "Semester", cell: (row) => row.Semester },
   { key: "Institue_Name", header: "Institute", cell: (row) => row.Institue_Name },
+  { key: "Institue_Code", header: "Institute code", cell: (row) => row.Institue_Code },
   { key: "Course_Coordinator_Name", header: "Coordinator", cell: (row) => row.Course_Coordinator_Name },
   { key: "Photo_Name", header: "Photo file", cell: (row) => row.Photo_Name },
-  { key: "QR_Code", header: "QR code", cell: (row) => row.QR_Code },
+  { key: "QR_Name", header: "QR code", cell: (row) => row.QR_Name ?? "Not assigned" },
   {
     key: "Certificate",
     header: "Certificate",

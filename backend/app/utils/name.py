@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 import uuid
 class Unique_name:
@@ -16,3 +17,7 @@ class Unique_name:
         ext =f".{extension}"
         unique = uuid.uuid4().hex 
         return f"{unique}{ext}"
+
+
+def user_file_name(user) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", f"{user.AppNo}_{user.RollNo}_{user.Course_Code}")

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { PageBackdrop } from "@/components/page-backdrop";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -9,14 +9,11 @@ import { FRAME } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const appSans = localFont({
+  src: "../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+  variable: "--font-app-sans",
+  weight: "200 800",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -28,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full font-sans antialiased [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&::view-transition-old(root)]:animate-none [&::view-transition-new(root)]:animate-none [&::view-transition-old(root)]:mix-blend-normal [&::view-transition-new(root)]:mix-blend-normal`}
+      className={`${appSans.variable} h-full font-sans antialiased [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&::view-transition-old(root)]:animate-none [&::view-transition-new(root)]:animate-none [&::view-transition-old(root)]:mix-blend-normal [&::view-transition-new(root)]:mix-blend-normal`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col lg:has-[[data-app-shell]:not([style*=none])]:h-svh lg:has-[[data-app-shell]:not([style*=none])]:overflow-hidden text-foreground">

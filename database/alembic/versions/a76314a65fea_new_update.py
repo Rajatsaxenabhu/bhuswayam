@@ -1,8 +1,8 @@
 """new update
 
-Revision ID: d1a2e2b18143
+Revision ID: a76314a65fea
 Revises: 
-Create Date: 2026-12-26 12:53:11.840529
+Create Date: 2026-12-26 21:19:42.824077
 
 """
 from typing import Sequence, Union
@@ -13,7 +13,7 @@ import geoalchemy2
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'd1a2e2b18143'
+revision: str = 'a76314a65fea'
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -45,21 +45,21 @@ def upgrade() -> None:
     sa.Column('Total_Percentage', sa.String(length=20), nullable=False),
     sa.Column('Medal', sa.String(length=50), nullable=False),
     sa.Column('Institue_Name', sa.String(length=255), nullable=False),
+    sa.Column('Institue_Code', sa.String(length=255), nullable=False),
     sa.Column('Photo_Name', sa.String(length=150), nullable=False),
     sa.Column('Credits', sa.String(length=20), nullable=False),
-    sa.Column('QR_Code', sa.String(length=150), nullable=False),
     sa.Column('Semester', sa.String(length=100), nullable=False),
     sa.Column('Course_Coordinator_Name', sa.String(length=255), nullable=False),
     sa.Column('Week', sa.String(length=20), nullable=False),
     sa.Column('Photo_path', sa.String(length=255), nullable=True),
-    sa.Column('QR_path', sa.String(length=255), nullable=True),
+    sa.Column('QR_Path', sa.String(length=255), nullable=True),
     sa.Column('Certificate_path', sa.String(length=255), nullable=True),
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('modified_at', sa.DateTime(), nullable=False),
     sa.ForeignKeyConstraint(['workspace_id'], ['workspace.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('AppNo', 'RollNo', 'workspace_id', name='uq_appno_rollno')
+    sa.UniqueConstraint('AppNo', 'RollNo', 'Course_Code', 'workspace_id', name='uq_appno_rollno')
     )
     op.create_index(op.f('ix_user_detail_workspace_id'), 'user_detail', ['workspace_id'], unique=False)
     # ### end Alembic commands ###

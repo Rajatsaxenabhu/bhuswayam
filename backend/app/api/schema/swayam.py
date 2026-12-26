@@ -48,12 +48,13 @@ class User_csv_return(BaseModel):
     Total_Percentage: str
     Medal: str
     Institue_Name: str
+    Institue_Code: str
     Photo_Name:str
     Credits: str
-    QR_Code:str
     Semester:str
     Course_Coordinator_Name:str
     Week: str
+    QR_Name: str | None = None
     Certificate_path: str | None = Field(default=None, exclude=True)
     Certificate: bool = False
 

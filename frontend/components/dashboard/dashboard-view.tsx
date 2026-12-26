@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CountUp } from "@/components/dashboard/count-up";
 import { ResultChart } from "@/components/dashboard/result-chart";
 import { WorkspaceList } from "@/components/dashboard/workspace-list";
+import { TaskLockOverlay } from "@/components/task-lock-overlay";
 import { Button } from "@/components/ui/button";
 import { getUploadErrorMessage } from "@/services/chunk-upload";
 import { getDashboard, type Dashboard } from "@/services/workspace";
@@ -84,6 +85,7 @@ export function DashboardView() {
 
   return (
     <>
+      <TaskLockOverlay workspaceIds={data.workspaces.map((workspace) => workspace.id)} />
       <section
         aria-label="Summary"
         className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4"

@@ -55,7 +55,10 @@ async def download_raster(db:db_read,id: int):
 @router.get("/get_dummy_csv",status_code=status.HTTP_201_CREATED)
 async def get_dummy():
     """ return dummy file """
-    return FileResponse(path=setting_obj.DUMMY_CSV,media_type="text/csv")
+    return FileResponse(
+        path=setting_obj.DUMMY_CSV,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
 @router.post("/users_detail_valid",status_code=status.HTTP_201_CREATED)
 async def workspace_valid(db:db_read,payload:WorkspaceValid):

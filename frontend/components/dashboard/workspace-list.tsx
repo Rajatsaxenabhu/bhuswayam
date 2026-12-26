@@ -4,6 +4,7 @@ import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, CalendarClock, Chev
 import Link from "next/link";
 import { useState } from "react";
 
+import { DownloadWorkspaceButton } from "@/components/download-workspace-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -87,12 +88,12 @@ export function WorkspaceList({ workspaces }: { workspaces: Workspace[] }) {
             {visible.map((item, index) => (
               <li
                 key={item.id}
-                className="animate-in fade-in slide-in-from-left-2 fill-mode-both duration-300 motion-reduce:animate-none"
+                className="flex flex-col animate-in fade-in slide-in-from-left-2 fill-mode-both sm:flex-row sm:items-center duration-300 motion-reduce:animate-none"
                 style={{ animationDelay: `${index * 50}ms` }}
               >
                 <Link
                   href={`/workspacedetails?id=${item.id}`}
-                  className="group relative flex items-center gap-4 p-4 transition-colors outline-none hover:bg-primary/5 focus-visible:bg-primary/10"
+                  className="group relative flex min-w-0 flex-1 items-center gap-4 p-4 transition-colors outline-none hover:bg-primary/5 focus-visible:bg-primary/10"
                 >
                   <span
                     aria-hidden
@@ -122,6 +123,9 @@ export function WorkspaceList({ workspaces }: { workspaces: Workspace[] }) {
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                   </span>
                 </Link>
+                {item.built && (
+                  <DownloadWorkspaceButton workspaceId={item.id} className="mx-4 mb-4 shrink-0 sm:mr-4 sm:mb-0 sm:ml-0" />
+                )}
               </li>
             ))}
           </ul>

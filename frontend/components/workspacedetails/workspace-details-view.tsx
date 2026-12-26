@@ -1,23 +1,20 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, CircleAlert, Upload } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { CircleAlert } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
-import { PageHeader } from "@/components/page-header";
-import { TaskStatusCard } from "@/components/task-status-card";
-import { buttonVariants } from "@/components/ui/button";
+import { TaskLockOverlay } from "@/components/task-lock-overlay";
 import { Spinner } from "@/components/ui/spinner";
 import { StudentTable } from "@/components/workspacedetails/student-table";
-import { formatDateTime } from "@/lib/format";
+import { WorkspaceHeader } from "@/components/workspacedetails/workspace-header";
 import { getUploadErrorMessage } from "@/services/chunk-upload";
-import { useStoredTaskId } from "@/services/tasks";
 import { getDashboard, type Workspace } from "@/services/workspace";
 
 export function WorkspaceDetailsView({ workspaceId }: { workspaceId: number }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const taskId = useStoredTaskId(workspaceId);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,30 +50,9 @@ export function WorkspaceDetailsView({ workspaceId }: { workspaceId: number }) {
 
   return (
     <>
-      <PageHeader
-        title={workspace.name}
-        description={workspace.description ?? undefined}
-        actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <CalendarClock className="size-4" />
-              Created {formatDateTime(workspace.createdAt)}
-            </span>
-            {!workspace.built && (
-              <Link href={`/workspace?id=${workspace.id}`} className={buttonVariants()}>
-                <Upload />
-                Continue upload
-              </Link>
-            )}
-            <Link href="/dashboard" className={buttonVariants({ variant: "outline" })}>
-              <ArrowLeft />
-              Dashboard
-            </Link>
-          </div>
-        }
-      />
-      {taskId && <TaskStatusCard taskId={taskId} hideWhenMissing />}
-      <StudentTable workspaceId={workspace.id} />
+      <WorkspaceHeader workspace={workspace} />
+      <TaskLockOverlay workspaceIds={[workspace.id]} onFinished={reload} />
+      <StudentTable key={version} workspaceId={workspace.id} />
     </>
   );
 }

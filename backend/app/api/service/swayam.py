@@ -1,5 +1,7 @@
 from pathlib import Path
+import re
 import shutil
+import hashlib
 import uuid
 from app.api.schema.swayam import LoadWorkspace, Make_workspace
 from fastapi import HTTPException, UploadFile
@@ -12,6 +14,7 @@ import zipfile
 from app.database.crud.swayam_async_crud import Workspace_Crud ,Userdetails_Crud
 from app.api.service.celery.bhucertificate import celery_certificate
 from app.api.service.celery.task_update import dispatch_pending
+from app.utils.name import user_file_name
 
 class Upload_files:
     def __init__(self):
@@ -156,7 +159,7 @@ class workspace:
     def _validate_csv(self, folder_path: str):
         required_columns = [
             str(col).strip()
-            for col in pd.read_csv(setting_obj.DUMMY_CSV, nrows=0, encoding="utf-8-sig").columns
+            for col in self._read_raw(setting_obj.DUMMY_CSV, nrows=1).iloc[0]
         ]
 
         names, cells = self._load_cells(self._find_data_file(folder_path))
@@ -193,7 +196,7 @@ class workspace:
 
     @staticmethod
     def _duplicate_mask(names: list[str], cells: pd.DataFrame) -> pd.Series:
-        unique_keys = ["AppNo", "RollNo"]
+        unique_keys = ["AppNo", "RollNo", "Course_Code"]
         if any(names.count(key) != 1 for key in unique_keys):
             return pd.Series(False, index=cells.index)
         keys = cells[[names.index(key) for key in unique_keys]]
@@ -324,46 +327,73 @@ class workspace:
     async def validate_qr(self, db: AsyncSession, workspace_id: int):
 
         workspace_obj = await Workspace_Crud(db).get(workspace_id)
-        qr_names = await Userdetails_Crud(db).get_qr_name(workspace_id)
+        qr_names = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
         workspace_path = Path(workspace_obj.storage_path)
         user_zip_path = workspace_path / "user_qr.zip"
 
         if not user_zip_path.is_file():
             raise FileNotFoundError("ZIP file not found!")
 
-        if not qr_names:
+        if not len(qr_names):
             raise HTTPException(status_code=400, detail="Confirm the student data before validating the QR codes.")
 
-        result = self._check_zip(user_zip_path, workspace_path / "user_qr", {".png"}, qr_names)
+        target_path = workspace_path / "user_qr"
+        result = self._check_zip(user_zip_path, target_path, {".png"}, [])
+        unique = len({hashlib.sha256(path.read_bytes()).digest() for path in target_path.iterdir()})
+        expected = len(qr_names)
+
+        if unique < expected:
+            raise HTTPException(
+                status_code=400,
+                detail=f"The ZIP has {unique} unique QR images, but {expected} are needed.",
+            )
 
         return {
             "total_qr": result["total"],
             "valid_qr": result["valid"],
             "invalid_qr": result["invalid"],
-            "expected_qr": result["expected"],
-            "matched_qr": result["matched"],
-            "missing_count": len(result["missing"]),
-            "missing_qr": result["missing"],
+            "expected_qr": expected,
+            "matched_qr": expected,
+            "missing_count": 0,
+            "missing_qr": [],
         }
+
+    @staticmethod
+    def _assign_qr(qr_dir: Path, users: list) -> None:
+        targets = [qr_dir / f"{user_file_name(user)}.png" for user in users]
+        waiting = [target for target in targets if not target.is_file()]
+        free = sorted(
+            (path for path in qr_dir.glob("*.png") if re.fullmatch(r"qr\d+", path.stem)),
+            key=lambda path: int(path.stem[2:]),
+        )
+
+        if len(waiting) > len(free):
+            raise HTTPException(
+                status_code=400,
+                detail=f"{len(waiting)} students need a QR code, but only {len(free)} are free.",
+            )
+
+        for qr, target in zip(free, waiting):
+            qr.rename(target)
 
     async def complete_workspace(self,db:AsyncSession,workspace_id:int):
         workspace_obj = await Workspace_Crud(db).get(workspace_id)
+        users = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
+        users = sorted(users, key=lambda user: user.id)
+        self._assign_qr(Path(workspace_obj.storage_path) / "user_qr", users)
         workspace_path=Path(shutil.move(Path(workspace_obj.storage_path),setting_obj.STORE_DIR))
         await Workspace_Crud(db).update({
                         "id":workspace_id,
                         "storage_path":str(workspace_path),
                         "is_valid":True})
-        users = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
         photos = self._index_files(workspace_path / "student", {".jpg", ".jpeg"})
-        qr_codes = self._index_files(workspace_path / "user_qr", {".png"})
         update_user=[]
         for user in users:
             photo = photos.get(self._file_key(user.Photo_Name, {".jpg", ".jpeg"}))
-            qr = qr_codes.get(self._file_key(user.QR_Code, {".png"}))
             update_user.append({
                 "id":user.id,
                 "Photo_path": str((workspace_path / "student" / photo).resolve()) if photo else None,
-                "QR_path": str((workspace_path / "user_qr" / qr).resolve()) if qr else None
+                "QR_Path": str((workspace_path / "user_qr" / f"{user_file_name(user)}.png").resolve()),
             })
 
         await Userdetails_Crud(db).update_many(update_user)

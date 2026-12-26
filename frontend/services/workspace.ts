@@ -1,4 +1,4 @@
-import { api } from "@/services/api";
+import { api, ApiError, authFetch } from "@/services/api";
 
 export const NEW_WORKSPACE_ENDPOINT = "/api/bhu_swayam/new_workspace";
 export const VALIDATE_WORKSPACE_ENDPOINT = "/api/bhu_swayam/workspace_valid";
@@ -104,7 +104,7 @@ export async function downloadDummyCsv(): Promise<void> {
   const url = URL.createObjectURL(message);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "sample_user_detail.csv";
+  link.download = "sample_user_detail.xlsx";
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -223,12 +223,13 @@ export interface Student {
   Total_Percentage: string;
   Medal: string;
   Institue_Name: string;
+  Institue_Code: string;
   Credits: string;
   Semester: string;
   Course_Coordinator_Name: string;
   Week: string;
   Photo_Name: string;
-  QR_Code: string;
+  QR_Name: string | null;
   Certificate: boolean;
 }
 
@@ -248,16 +249,21 @@ export async function loadWorkspaceStudents(
 
 export const DOWNLOAD_CERTIFICATE_ENDPOINT = "/api/bhu_swayam/download_certificate";
 
-export async function downloadCertificate(studentId: number, fileName: string): Promise<void> {
-  const { message } = await api.get<Blob>(`${DOWNLOAD_CERTIFICATE_ENDPOINT}/${studentId}`, {
-    responseType: "blob",
-  });
-  if (!message) throw new Error("The server returned an empty certificate.");
+export const DOWNLOAD_WORKSPACE_ENDPOINT = "/api/bhu_swayam/download_workspace";
 
-  const url = URL.createObjectURL(message);
+export function workspaceDownloadUrl(workspaceId: number): string {
+  return `${process.env.NEXT_PUBLIC_API_URL}${DOWNLOAD_WORKSPACE_ENDPOINT}/${workspaceId}`;
+}
+
+export async function downloadCertificate(studentId: number, fallbackName: string): Promise<void> {
+  const response = await authFetch(`${DOWNLOAD_CERTIFICATE_ENDPOINT}/${studentId}`);
+  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => null));
+
+  const disposition = response.headers.get("Content-Disposition");
+  const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName;
+  link.download = disposition?.match(/filename="?([^";]+)"?/)?.[1] ?? fallbackName;
   document.body.appendChild(link);
   link.click();
   link.remove();

@@ -19,9 +19,10 @@ interface LoadingOverlayProps {
   description?: string;
   icon?: LucideIcon;
   progress?: number;
+  children?: React.ReactNode;
 }
 
-export function LoadingOverlay({ open, title, description, icon: Icon, progress }: LoadingOverlayProps) {
+export function LoadingOverlay({ open, title, description, icon: Icon, progress, children }: LoadingOverlayProps) {
   return (
     <AlertDialog open={open}>
       <AlertDialogPortal>
@@ -52,6 +53,7 @@ export function LoadingOverlay({ open, title, description, icon: Icon, progress 
               <div className="ml-auto h-full w-1/3 animate-in rounded-full bg-primary duration-1000 ease-in-out repeat-infinite slide-in-from-left-[300%] motion-reduce:animate-none" />
             </div>
           )}
+          {children}
         </AlertDialogPrimitive.Popup>
       </AlertDialogPortal>
     </AlertDialog>

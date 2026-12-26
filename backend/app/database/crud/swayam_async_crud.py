@@ -38,9 +38,9 @@ class Userdetails_Crud(CrudBase):
         return list(result.scalars().all())
 
     async def get_qr_name(self,workspace_id:int) -> list[str]:
-        query=select(self.Model.QR_Code).where(self.Model.workspace_id == workspace_id)
+        query=select(self.Model.AppNo,self.Model.Course_Code).where(self.Model.workspace_id == workspace_id)
         result = await self.db.execute(query)
-        return list(result.scalars().all())
+        return [f"{app_no}_{course}" for app_no,course in result.all()]
     
     async def get_works_user(self,workspace_id:int,all_data: bool = True, page: int = 1, page_size: int = 5):
         query=select(self.Model).where(self.Model.workspace_id == workspace_id).order_by(self.Model.id)

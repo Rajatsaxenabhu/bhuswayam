@@ -34,8 +34,8 @@ class Userdetails_Crud(CrudBase):
         return [name for (name,) in rows]
 
     def get_qr_name(self,workspace_id:int) -> list[str]:
-        rows=self.db.query(self.Model.QR_Code).filter(self.Model.workspace_id == workspace_id).all()
-        return [name for (name,) in rows]
+        rows=self.db.query(self.Model.AppNo,self.Model.Course_Code).filter(self.Model.workspace_id == workspace_id).all()
+        return [f"{app_no}_{course}" for app_no,course in rows]
 
     def get_works_user(self,workspace_id:int,all_data: bool = True, page: int = 1, page_size: int = 5):
         query=self.db.query(self.Model).filter(self.Model.workspace_id == workspace_id).order_by(self.Model.id)

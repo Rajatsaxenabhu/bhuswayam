@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export interface DataTableColumn<T> {
   key: string;
   header: string;
-  cell: (row: T) => React.ReactNode;
+  cell: (row: T, index: number) => React.ReactNode;
   className?: string;
 }
 
@@ -41,26 +41,12 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   return (
     <div className="flex flex-col">
-      <div role="group" aria-label="Rows per page" className="flex items-center justify-end gap-1 border-b border-border px-4 py-3">
-        <span className="mr-2 text-sm text-muted-foreground">Rows per page</span>
-        {pageSizeOptions.map((size) => (
-          <Button
-            key={size}
-            type="button"
-            size="sm"
-            variant={size === pageSize ? "default" : "outline"}
-            aria-pressed={size === pageSize}
-            onClick={() => onPageSizeChange(size)}
-          >
-            {size}
-          </Button>
-        ))}
-      </div>
+      <div className="*:data-[slot=table-container]:max-h-[65vh] *:data-[slot=table-container]:overflow-auto">
       <Table aria-busy={loading}>
-        <TableHeader className="bg-muted/50">
+        <TableHeader className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_var(--border)]">
           <TableRow className="hover:bg-transparent">
             {columns.map((column) => (
-              <TableHead key={column.key} className={cn("px-4", column.className)}>
+              <TableHead key={column.key} className={cn("px-4 text-xs font-medium tracking-wider text-muted-foreground uppercase", column.className)}>
                 {column.header}
               </TableHead>
             ))}
@@ -81,11 +67,11 @@ export function DataTable<T>({
               </TableCell>
             </TableRow>
           ) : (
-            rows.map((row) => (
+            rows.map((row, index) => (
               <TableRow key={rowKey(row)}>
                 {columns.map((column) => (
                   <TableCell key={column.key} className={cn("px-4 py-2.5", column.className)}>
-                    {column.cell(row)}
+                    {column.cell(row, index)}
                   </TableCell>
                 ))}
               </TableRow>
@@ -93,8 +79,25 @@ export function DataTable<T>({
           )}
         </TableBody>
       </Table>
+      </div>
 
-      <nav aria-label="Table pages" className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+        <div role="group" aria-label="Rows per page" className="flex items-center gap-1">
+          <span className="mr-2 text-sm text-muted-foreground">Rows per page</span>
+          {pageSizeOptions.map((size) => (
+            <Button
+              key={size}
+              type="button"
+              size="sm"
+              variant={size === pageSize ? "default" : "outline"}
+              aria-pressed={size === pageSize}
+              onClick={() => onPageSizeChange(size)}
+            >
+              {size}
+            </Button>
+          ))}
+        </div>
+        <nav aria-label="Table pages" className="flex items-center gap-3">
         <span className="text-sm text-muted-foreground tabular-nums">Page {page}</span>
         <Button type="button" variant="outline" size="sm" disabled={loading || page === 1} onClick={() => onPageChange(page - 1)}>
           <ChevronLeft />
@@ -104,7 +107,8 @@ export function DataTable<T>({
           Next
           <ChevronRight />
         </Button>
-      </nav>
+        </nav>
+      </div>
     </div>
   );
 }

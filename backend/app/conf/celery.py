@@ -84,7 +84,7 @@ app.conf.update(
     broker_connection_retry_on_startup=True,
     broker_heartbeat=30,
     broker_pool_limit=10,
-    broker_transport_options={"visibility_timeout": 3600},
+    broker_transport_options={"visibility_timeout": 90000},
     task_reject_on_worker_lost=True,
 
     result_extended=True,
@@ -100,8 +100,8 @@ app.conf.update(
 
     worker_hijack_root_logger=False,
 
-    task_soft_time_limit=600,
-    task_time_limit=650,
+    task_soft_time_limit=86400,
+    task_time_limit=86700,
 )
 
 

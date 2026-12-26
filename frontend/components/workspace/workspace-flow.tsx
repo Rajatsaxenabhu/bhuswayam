@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { TaskStatusCard } from "@/components/task-status-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,6 +29,7 @@ import {
   isUploadCancelled,
   uploadFileInChunks,
 } from "@/services/chunk-upload";
+import { saveTaskId } from "@/services/tasks";
 import {
   completeWorkspace,
   confirmUserDetails,
@@ -97,6 +99,7 @@ export function WorkspaceFlow({ loadId }: { loadId?: number }) {
 
   const [building, setBuilding] = useState(false);
   const [built, setBuilt] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
 
   const slotsRef = useRef<SlotMap>(slots);
   const abortRef = useRef<AbortController | null>(null);
@@ -138,6 +141,7 @@ export function WorkspaceFlow({ loadId }: { loadId?: number }) {
     setConfirmed(false);
     setZipResults({ images: null, qr: null });
     setBuilt(false);
+    setTaskId(null);
     setWorkspace(null);
     if (loadId !== undefined) router.replace("/workspace");
   }
@@ -176,7 +180,9 @@ export function WorkspaceFlow({ loadId }: { loadId?: number }) {
     if (!workspace || building || built) return;
     setBuilding(true);
     try {
-      await completeWorkspace(workspace.id);
+      const id = await completeWorkspace(workspace.id);
+      saveTaskId(workspace.id, id);
+      setTaskId(id);
       setBuilt(true);
       toast.success("Workspace built");
     } catch (err) {
@@ -317,6 +323,8 @@ export function WorkspaceFlow({ loadId }: { loadId?: number }) {
       </aside>
 
       <div className="relative flex min-w-0 flex-col gap-6 lg:min-h-0 lg:overflow-y-auto lg:*:shrink-0">
+
+      {taskId && <TaskStatusCard taskId={taskId} />}
 
       {built && !report ? (
         <Card className="items-center justify-center gap-3 rounded-2xl px-6 py-16 text-center lg:grow ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">

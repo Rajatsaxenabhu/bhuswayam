@@ -88,8 +88,11 @@ class CrudBase:
         self.db.refresh(obj)
         return obj
 
-    def update_many():
-        pass
+    def update_many(self, data: list[dict]):
+        if not data:
+            return
+        self.db.execute(sq.update(self.Model), data)
+        self.db.commit()
 
     def create_many(self, obj: list):
         for i in obj:

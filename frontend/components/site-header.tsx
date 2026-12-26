@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { DateTimeCard } from "@/components/date-time-card";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonVariants } from "@/components/ui/button";
+import { FRAME } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -19,9 +19,13 @@ const NAV_ITEMS = [
 export function SiteHeader() {
   const pathname = usePathname();
 
+  const activeIndex = NAV_ITEMS.findIndex(({ href }) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href),
+  );
+
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-300 bg-background dark:border-neutral-700">
-      <div className="grid h-16 w-full grid-cols-[1fr_auto_1fr] items-center gap-4 px-[10%]">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/70 backdrop-blur-md">
+      <div className={cn(FRAME, "grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4")}>
         <Link
           href="/"
           className="flex items-center gap-2.5 justify-self-start"
@@ -45,27 +49,33 @@ export function SiteHeader() {
           />
         </Link>
 
-        <nav aria-label="Main" className="flex items-center gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  "gap-1.5 hover:bg-transparent dark:hover:bg-transparent",
-                  active &&
-                    "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/10",
-                )}
-              >
-                <Icon />
-                <span className="hidden sm:inline">{label}</span>
-              </Link>
-            );
-          })}
+        <nav
+          aria-label="Main"
+          className="relative grid grid-cols-3 rounded-full border border-border bg-muted/60 p-1"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full border border-border bg-card shadow-sm transition-all duration-300 ease-out motion-reduce:transition-none",
+              activeIndex < 0 && "opacity-0",
+            )}
+            style={{ transform: `translateX(${Math.max(activeIndex, 0) * 100}%)` }}
+          />
+          {NAV_ITEMS.map(({ href, label, icon: Icon }, index) => (
+            <Link
+              key={href}
+              href={href}
+              aria-label={label}
+              aria-current={index === activeIndex ? "page" : undefined}
+              className={cn(
+                "relative flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-4",
+                index === activeIndex && "text-primary hover:text-primary",
+              )}
+            >
+              <Icon className="size-4" />
+              <span className="hidden sm:inline">{label}</span>
+            </Link>
+          ))}
         </nav>
 
         <div className="flex items-center gap-3 justify-self-end">

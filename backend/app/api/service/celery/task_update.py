@@ -9,7 +9,7 @@ def mark_cancelled(task_id: str) -> None:
 def is_cancelled(task_id: str) -> bool:
     return bool(redis_manager.get(f"cancelled:{task_id}"))
 
-def celery_task_update(task_id: str, status: str, progress: int = 0):
+def celery_task_update(task_id: str, status: str, progress: int = 0, message: str | None = None):
     if status == "failed" and is_cancelled(task_id):
         status = "cancelled"
     data = {
@@ -17,10 +17,18 @@ def celery_task_update(task_id: str, status: str, progress: int = 0):
         "status": status,
         "progress": progress,
     }
+    if message:
+        data["message"] = message
     payload = json.dumps(data)
     channel = f"opr_updates:{task_id}"
     redis_manager.setex(f"opr_status:{task_id}", 3600, payload)
     redis_manager.publish(channel, payload)
+
+def count_done(task_id: str, amount: int) -> int:
+    key = f"opr_done:{task_id}"
+    total = redis_manager.client().incrby(key, amount)
+    redis_manager.client().expire(key, 86400)
+    return total
 
 def dispatch_pending(task, args: tuple = (), kwargs: dict = None) -> str:
     task_id = str(uuid.uuid4())

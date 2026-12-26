@@ -191,10 +191,13 @@ export function validateStudentQr(workspaceId: number) {
 
 export const COMPLETE_WORKSPACE_ENDPOINT = "/api/bhu_swayam/complete_workspace";
 
-export async function completeWorkspace(workspaceId: number): Promise<unknown> {
-  const { message } = await api.post<unknown>(COMPLETE_WORKSPACE_ENDPOINT, {
+export async function completeWorkspace(workspaceId: number): Promise<string> {
+  const { message } = await api.post<string>(COMPLETE_WORKSPACE_ENDPOINT, {
     body: { work_id: workspaceId },
   });
+  if (typeof message !== "string" || !message) {
+    throw new Error("The server did not return a task id.");
+  }
   return message;
 }
 
@@ -208,7 +211,8 @@ export async function confirmUserDetails(workspaceId: number): Promise<unknown> 
 export const LOAD_WORKSPACE_ENDPOINT = "/api/bhu_swayam/load_workspace";
 
 export interface Student {
-  "S.No": number;
+  id: number; // database id, for follow-up queries
+  workspace_id: number;
   Name: string;
   AppNo: string;
   RollNo: string;
@@ -223,6 +227,9 @@ export interface Student {
   Semester: string;
   Course_Coordinator_Name: string;
   Week: string;
+  Photo_Name: string;
+  QR_Code: string;
+  Certificate: boolean;
 }
 
 export async function loadWorkspaceStudents(
@@ -237,4 +244,22 @@ export async function loadWorkspaceStudents(
   });
   if (!Array.isArray(message)) throw new Error("The server did not return student data.");
   return message;
+}
+
+export const DOWNLOAD_CERTIFICATE_ENDPOINT = "/api/bhu_swayam/download_certificate";
+
+export async function downloadCertificate(studentId: number, fileName: string): Promise<void> {
+  const { message } = await api.get<Blob>(`${DOWNLOAD_CERTIFICATE_ENDPOINT}/${studentId}`, {
+    responseType: "blob",
+  });
+  if (!message) throw new Error("The server returned an empty certificate.");
+
+  const url = URL.createObjectURL(message);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

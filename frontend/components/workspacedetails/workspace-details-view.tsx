@@ -5,16 +5,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { TaskStatusCard } from "@/components/task-status-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { StudentTable } from "@/components/workspacedetails/student-table";
 import { formatDateTime } from "@/lib/format";
 import { getUploadErrorMessage } from "@/services/chunk-upload";
+import { useStoredTaskId } from "@/services/tasks";
 import { getDashboard, type Workspace } from "@/services/workspace";
 
 export function WorkspaceDetailsView({ workspaceId }: { workspaceId: number }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const taskId = useStoredTaskId(workspaceId);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,6 +75,7 @@ export function WorkspaceDetailsView({ workspaceId }: { workspaceId: number }) {
           </div>
         }
       />
+      {taskId && <TaskStatusCard taskId={taskId} hideWhenMissing />}
       <StudentTable workspaceId={workspace.id} />
     </>
   );

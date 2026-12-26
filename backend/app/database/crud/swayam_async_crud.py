@@ -53,3 +53,12 @@ class Userdetails_Crud(CrudBase):
         )
         result = await self.db.execute(query)
         return list(result.scalars().all())
+
+    async def download_certificate(self,user_id:int):
+        query=select(self.Model).where(
+            self.Model.id == user_id,
+            func.lower(self.Model.Medal).not_in(["fail", "failed", "absent"]),
+        )
+        result = await self.db.execute(query)
+        return result.scalars().first()
+ 

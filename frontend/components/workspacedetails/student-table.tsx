@@ -7,27 +7,65 @@ import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CardHeading } from "@/components/workspace/card-heading";
+import { DownloadCertificateButton } from "@/components/workspacedetails/download-certificate-button";
 import { getUploadErrorMessage } from "@/services/chunk-upload";
 import { loadWorkspaceStudents, type Student } from "@/services/workspace";
 
-const PAGE_SIZES = [10, 25, 50];
+const PAGE_SIZES = [10, 25, 50, 100];
 
-const COLUMNS: DataTableColumn<Student>[] = [
-  { key: "S.No", header: "S.No", cell: (row) => row["S.No"] },
-  { key: "Name", header: "Name", cell: (row) => <span className="font-medium">{row.Name}</span> },
-  { key: "RollNo", header: "Roll no.", cell: (row) => row.RollNo },
-  { key: "AppNo", header: "Application no.", cell: (row) => row.AppNo },
-  { key: "Course_Code", header: "Course code", cell: (row) => row.Course_Code },
-  { key: "Course_Name", header: "Course", cell: (row) => row.Course_Name },
-  { key: "Internal_Marks", header: "Internal", cell: (row) => row.Internal_Marks },
-  { key: "External_Marks", header: "External", cell: (row) => row.External_Marks },
-  { key: "Total_Percentage", header: "Total %", cell: (row) => row.Total_Percentage },
-  { key: "Medal", header: "Result", cell: (row) => <Badge variant="secondary">{row.Medal}</Badge> },
-  { key: "Credits", header: "Credits", cell: (row) => row.Credits },
-  { key: "Week", header: "Weeks", cell: (row) => row.Week },
+// Pinned cells need a solid background so scrolled columns do not show through.
+const PINNED = "sm:sticky sm:z-10 bg-card [tr:hover_&]:bg-muted [&:is(th)]:bg-muted";
+const NUMBER = "text-right tabular-nums";
+
+function resultTone(result: string) {
+  const value = result.toLowerCase();
+  if (value.includes("gold")) return "border-yellow-500/40 bg-yellow-500/15 text-yellow-800 dark:text-yellow-300";
+  if (value.includes("silver")) return "border-slate-400/50 bg-slate-400/15 text-slate-700 dark:text-slate-300";
+  if (value.includes("bronze")) return "border-orange-700/30 bg-orange-700/10 text-orange-800 dark:text-orange-300";
+  if (value.includes("fail") || value.includes("absent")) return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400";
+  return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
+}
+
+function Stacked({ title, note }: { title: string; note: string }) {
+  return (
+    <span className="flex flex-col">
+      <span className="font-medium">{title}</span>
+      <span className="text-xs text-muted-foreground">{note}</span>
+    </span>
+  );
+}
+
+// offset is the number of rows on earlier pages, so S.No starts at 1 and continues across pages.
+const columns = (offset: number): DataTableColumn<Student>[] => [
+  { key: "S.No", header: "S.No", cell: (_, index) => offset + index + 1, className: `${PINNED} left-0 w-16 min-w-16 text-muted-foreground tabular-nums` },
+  { key: "Name", header: "Student", cell: (row) => <Stacked title={row.Name} note={row.AppNo} />, className: `${PINNED} left-16 border-r border-border` },
+  { key: "RollNo", header: "Roll no.", cell: (row) => row.RollNo, className: "tabular-nums" },
+  { key: "Course_Name", header: "Course", cell: (row) => <Stacked title={row.Course_Name} note={row.Course_Code} /> },
+  { key: "Internal_Marks", header: "Internal", cell: (row) => row.Internal_Marks, className: NUMBER },
+  { key: "External_Marks", header: "External", cell: (row) => row.External_Marks, className: NUMBER },
+  { key: "Total_Percentage", header: "Total %", cell: (row) => <span className="font-semibold">{row.Total_Percentage}</span>, className: NUMBER },
+  {
+    key: "Medal",
+    header: "Result",
+    cell: (row) => <Badge variant="outline" className={resultTone(String(row.Medal ?? ""))}>{row.Medal}</Badge>,
+  },
+  { key: "Credits", header: "Credits", cell: (row) => row.Credits, className: NUMBER },
+  { key: "Week", header: "Weeks", cell: (row) => row.Week, className: NUMBER },
   { key: "Semester", header: "Semester", cell: (row) => row.Semester },
   { key: "Institue_Name", header: "Institute", cell: (row) => row.Institue_Name },
   { key: "Course_Coordinator_Name", header: "Coordinator", cell: (row) => row.Course_Coordinator_Name },
+  { key: "Photo_Name", header: "Photo file", cell: (row) => row.Photo_Name },
+  { key: "QR_Code", header: "QR code", cell: (row) => row.QR_Code },
+  {
+    key: "Certificate",
+    header: "Certificate",
+    cell: (row) =>
+      row.Certificate ? (
+        <DownloadCertificateButton student={row} />
+      ) : (
+        <Badge variant="secondary">Not available</Badge>
+      ),
+  },
 ];
 
 interface Result {
@@ -54,7 +92,7 @@ export function StudentTable({ workspaceId }: { workspaceId: number }) {
   }, [workspaceId, page, pageSize]);
 
   return (
-    <Card className="min-w-0 gap-0 rounded-2xl py-0 ring-0 border border-neutral-300 shadow-sm dark:border-neutral-700">
+    <Card className="min-w-0 gap-0 rounded-2xl py-0 border border-border bg-card shadow-sm ring-0">
       <CardHeading
         className="border-b border-border"
         icon={Users}
@@ -62,9 +100,9 @@ export function StudentTable({ workspaceId }: { workspaceId: number }) {
         description="Student data saved in this workspace."
       />
       <DataTable
-        columns={COLUMNS}
+        columns={columns(result ? (result.page - 1) * result.pageSize : 0)}
         rows={result?.rows ?? []}
-        rowKey={(row) => String(row["S.No"])}
+        rowKey={(row) => String(row.id)}
         loading={loading}
         emptyMessage={result?.error ?? (page === 1 ? "No student data saved yet." : "No more students.")}
         page={page}

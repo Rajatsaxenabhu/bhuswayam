@@ -9,9 +9,9 @@ import os
 import pandas as pd
 import glob
 import zipfile
-from app.database.crud.swayam_crud import Workspace_Crud ,Userdetails_Crud
-from app.api.service.celery.bhucertificate import generate_certificate
-from app.utils.name import Unique_name
+from app.database.crud.swayam_async_crud import Workspace_Crud ,Userdetails_Crud
+from app.api.service.celery.bhucertificate import celery_certificate
+from app.api.service.celery.task_update import dispatch_pending
 
 class Upload_files:
     def __init__(self):
@@ -74,7 +74,8 @@ class Upload_files:
             raise HTTPException(status_code=404, detail="Invalid file format ")
         workspace_obj=await Workspace_Crud(db).get(workspace_id)
         return await self._build_merge(filename,workspace_obj.storage_path,upload_id,file_ext,total_chunks)
-        
+
+
 
 class workspace:
     def __init__(self):
@@ -88,6 +89,12 @@ class workspace:
         new_payload["storage_path"] = str(new_path)
         return await Workspace_Crud(db).make_workspace(new_payload)
 
+    async def download_certificate(self,db:AsyncSession,user_id:int):
+        user=await Userdetails_Crud(db).download_certificate(user_id)
+        if user is None or not user.Certificate_path or not Path(user.Certificate_path).is_file():
+            raise HTTPException(status_code=404, detail="Certificate not found")
+        return Path(user.Certificate_path)
+    
     async def dashboard(self,db:AsyncSession):
         work_count=await  Workspace_Crud(db).get_workspace()
         medals=await Userdetails_Crud(db).get_medal_counts()
@@ -360,16 +367,4 @@ class workspace:
             })
 
         await Userdetails_Crud(db).update_many(update_user)
-        # call inside the celery 
-        update_user=[]
-        
-        users = await Userdetails_Crud(db).get_works_user_certificate(workspace_id)
-        for user in users:
-            if user.id%1000==0:
-                temp_path=Path(workspace_obj.storage_path)/"certificate"/Unique_name.unique_with_ext("pdf")
-                generate_certificate(user,temp_path)
-                update_user.append({
-                    "id":user.id,
-                    "Certificate_path":str(temp_path)
-                })
-        await Userdetails_Crud(db).update_many(update_user)
+        return dispatch_pending(celery_certificate,kwargs={"workspace_id":workspace_id})

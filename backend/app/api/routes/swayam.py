@@ -40,6 +40,18 @@ async def complete_upload(db:db_read,payload:Chunkcomplete):
     """   Merge all chunks into final file.  """
     return await Upload_files().merge_chunks(db,payload.upload_id,payload.filename,payload.total_chunks,payload.workspace_id)
 
+
+
+
+@router.get("/download_certificate/{id}", status_code=status.HTTP_200_OK)
+async def download_raster(db:db_read,id: int):
+    file_path=await workspace().download_certificate(db,id)
+    return FileResponse(
+        file_path,
+        media_type="application/pdf",
+        filename=file_path.name,
+    )
+
 @router.get("/get_dummy_csv",status_code=status.HTTP_201_CREATED)
 async def get_dummy():
     """ return dummy file """

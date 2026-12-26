@@ -1,8 +1,8 @@
 """new update
 
-Revision ID: c75c4cdbaf43
+Revision ID: d1a2e2b18143
 Revises: 
-Create Date: 2026-12-26 04:51:57.646212
+Create Date: 2026-12-26 12:53:11.840529
 
 """
 from typing import Sequence, Union
@@ -13,7 +13,7 @@ import geoalchemy2
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'c75c4cdbaf43'
+revision: str = 'd1a2e2b18143'
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

@@ -1,1 +1,1 @@
-
+from app.api.service.celery.bhucertificate import celery_certificate

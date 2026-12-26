@@ -3,18 +3,23 @@ import re
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-
+from app.conf.celery import app,log
 import pypdfium2
-from reportlab.lib.colors import Color, black, white
+from reportlab.lib.colors import Color, HexColor, black, white
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 
+from app.api.service.celery.task_update import celery_task_update, count_done, dispatch_trackable_chord
+from app.database.crud.swayam_sync_crud import Userdetails_Crud, Workspace_Crud
+from app.database.config.dependency import celery_session
+from app.utils.name import Unique_name
+
 BACKEND = Path(__file__).resolve().parents[4]
 IMAGES = BACKEND / "media" / "images"
 FONTS_DIR = Path(os.environ.get("FONTS_DIR", BACKEND / "fonts"))
-
+BATCH_SIZE = 100
 
 @dataclass(frozen=True)
 class Assets:
@@ -22,14 +27,6 @@ class Assets:
     swayam_logo: Path = IMAGES / "swayam_sharp_3x.png"
     emblem: Path = IMAGES / "emblem_sharp_3x.png"
     national_signature: Path = IMAGES / "national_sign_sharp_3x.png"
-    gold_logo: Path = IMAGES / "gold_medal_web_3x.png"
-    silver_logo: Path = IMAGES / "silver_medal_web_3x.png"
-    bronze_logo: Path = IMAGES / "bronze_medal_web_3x.png"
-
-    @classmethod
-    def medal(cls, name: str) -> Path | None:
-        medals = {"gold": cls.gold_logo, "silver": cls.silver_logo, "bronze": cls.bronze_logo}
-        return medals.get(name.strip().lower())
 
 
 @dataclass(frozen=True)
@@ -44,6 +41,15 @@ class Institute:
 WIDTH, HEIGHT = 2184, 1688
 PAGE_SIZE = (792, 792 * HEIGHT / WIDTH)
 IMAGE_DPI = 900
+MEDAL_COLORS = {
+    "gold": ("#d97706", "#fbbf24", "#f59e0b"),
+    "silver": ("#6b7280", "#d1d5db", "#9ca3af"),
+    "bronze": ("#7c3e1d", "#cd854a", "#a65d2e"),
+}
+RIBBONS = (
+    ("#dc2626", ((12, 46), (29.7, 50), (26, 95), (16, 84), (2, 93.5))),
+    ("#b91c1c", ((48, 46), (30.3, 50), (34, 95), (44, 84), (58, 93.5))),
+)
 NO_CERTIFICATE = {"absent", "fail", "failed"}
 REQUIRED = [
     "Name", "RollNo", "Course_Name", "Course_Coordinator_Name", "Total_Percentage",
@@ -146,9 +152,9 @@ def _draw(page, data):
     _draw_marks(page, data)
     _draw_photo(page, data.get("Photo_path"))
 
-    medal = Assets.medal(data.get("Medal", ""))
-    if medal:
-        _image(page, medal, 1890, 776, 150, 226)
+    colors = MEDAL_COLORS.get(data.get("Medal", "").lower())
+    if colors:
+        _draw_medal(page, colors, 1890, 776, 150, 226)
 
     if data.get("QR_path") and Path(data["QR_path"]).is_file():
         _image(page, data["QR_path"], 149, 1273, 172, 172)
@@ -209,6 +215,29 @@ def _draw_photo(page, photo_path):
     page.rect(left, bottom, width, height)
 
 
+def _draw_medal(page, colors, left, top, width, height):
+    scale = min(width / 60, height / 96)
+
+    page.saveState()
+    page.translate(left + (width - 60 * scale) / 2, HEIGHT - top)
+    page.scale(scale, -scale)
+
+    for color, points in RIBBONS:
+        ribbon = page.beginPath()
+        ribbon.moveTo(*points[0])
+        for point in points[1:]:
+            ribbon.lineTo(*point)
+        ribbon.close()
+        page.setFillColor(HexColor(color))
+        page.drawPath(ribbon, stroke=0, fill=1)
+
+    for color, radius in zip(colors, (30, 25, 20)):
+        page.setFillColor(HexColor(color))
+        page.circle(30, 30, radius, stroke=0, fill=1)
+
+    page.restoreState()
+
+
 def _image(page, path, left, top, width, height):
     page.drawImage(
         ImageReader(str(path)), left, HEIGHT - top - height, width, height,
@@ -229,3 +258,73 @@ def _line(page, center, baseline, parts, color, max_width):
         page.setFont(font, size * scale)
         page.drawString(x, HEIGHT - baseline, text)
         x += pdfmetrics.stringWidth(text, font, size * scale)
+
+
+
+
+@app.task(bind=True, name="celery_certificate", pydantic=True, queue="default")
+def celery_certificate(self, workspace_id: int):
+    task_id = self.request.id
+    celery_task_update(task_id=task_id, status="started", progress=10)
+    try:
+        with celery_session() as db:
+            ids = [user.id for user in Userdetails_Crud(db).get_works_user_certificate(workspace_id)]
+            storage_path = Workspace_Crud(db).get(workspace_id).storage_path
+
+        if not ids:
+            celery_task_update(task_id=task_id, status="success", progress=100)
+            return
+
+        header = [
+            certificate_batch.s(task_id, ids[start:start + BATCH_SIZE], storage_path, len(ids))
+            for start in range(0, len(ids), BATCH_SIZE)
+        ]
+        dispatch_trackable_chord(task_id, header, certificate_finish.s(task_id))
+    except Exception:
+        celery_task_update(task_id=task_id, status="failed", progress=0)
+        raise
+
+
+def _report_progress(task_id: str, amount: int, total: int):
+    done = count_done(task_id, amount)
+    percent = min(10 + done * 89 // total, 99)
+    if percent != min(10 + (done - amount) * 89 // total, 99):
+        celery_task_update(task_id=task_id, status="started", progress=percent)
+
+
+@app.task(name="certificate_batch", queue="default")
+def certificate_batch(task_id: str, ids: list[int], storage_path: str, total: int):
+    saved, processed = [], 0
+    try:
+        with celery_session() as db:
+            crud = Userdetails_Crud(db)
+            for user in crud.get_by_ids(ids):
+                path = Path(storage_path) / "certificate" / Unique_name.unique_with_ext("pdf")
+                try:
+                    generate_certificate(user, path)
+                    saved.append({"id": user.id, "Certificate_path": str(path)})
+                except Exception:
+                    log.exception(f"certificate failed for user id {user.id}")
+                processed += 1
+                _report_progress(task_id, 1, total)
+            crud.update_many(saved)
+    except Exception:
+        log.exception(f"certificate batch failed task_id={task_id}")
+        saved = []
+
+    if processed < len(ids):
+        _report_progress(task_id, len(ids) - processed, total)
+    return {"total": len(ids), "failed": len(ids) - len(saved)}
+
+
+@app.task(name="certificate_finish", queue="default")
+def certificate_finish(results: list[dict], task_id: str):
+    total = sum(result["total"] for result in results)
+    failed = sum(result["failed"] for result in results)
+    message = f"{failed} of {total} certificates could not be generated." if failed else None
+    celery_task_update(
+        task_id=task_id,
+        status="failed" if failed == total else "success",
+        progress=100,
+        message=message,
+    )

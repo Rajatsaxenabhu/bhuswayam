@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from datetime import datetime
 
 class Make_workspace(BaseModel):
@@ -37,7 +37,7 @@ class LoadWorkspace(BaseModel):
 
 class User_csv_return(BaseModel):
     workspace_id:int
-    id:int = Field(serialization_alias="S.No")
+    id:int
     Name: str
     AppNo: str
     RollNo: str
@@ -54,6 +54,16 @@ class User_csv_return(BaseModel):
     Semester:str
     Course_Coordinator_Name:str
     Week: str
+    Certificate_path: str | None = Field(default=None, exclude=True)
+    Certificate: bool = False
+
+    @model_validator(mode="after")
+    def set_certificate(self):
+        self.Certificate = bool(self.Certificate_path)
+        return self
+    
+
+
 
 
 class PhotoValidateResp(BaseModel):

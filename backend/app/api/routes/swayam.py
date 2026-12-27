@@ -1,10 +1,11 @@
 from fastapi import APIRouter, status,UploadFile,File,Header
 from fastapi.responses import FileResponse
-from app.api.schema.swayam import Dash_workspace, LoadWorkspace, Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, WorkspaceValid, PhotoValidateResp, QrValidateResp
+from app.api.schema.swayam import Dash_workspace, Workspace_Unq_column_value,LoadWorkspace, Make_workspace,Chunkcomplete,Get_workspace, User_csv_return, Workspace_Unq_column, WorkspaceValid, PhotoValidateResp, QrValidateResp
 from app.utils.exception import validate
 from app.database.config.dependency import db_read,db_write
 from app.api.service.swayam import Upload_files,workspace
 from app.conf.settings import setting_obj
+from app.database.crud.swayam_async_crud import Userdetails_Crud
 router = APIRouter()
 
 
@@ -17,6 +18,13 @@ async def new_workspace(db: db_write,payload:Make_workspace):
 @validate
 async def dash_workspace(db: db_read):
     return await workspace().dashboard(db)
+
+
+@router.get("/workspace_filter/{workspace_id}", status_code=status.HTTP_201_CREATED,response_model=Workspace_Unq_column_value)
+@validate
+async def load_workspace(db: db_read,workspace_id:int):
+    return await Userdetails_Crud(db).get_unq_filter(workspace_id)
+
 
 @router.post("/load_workspace", status_code=status.HTTP_201_CREATED,response_model=list[User_csv_return])
 @validate

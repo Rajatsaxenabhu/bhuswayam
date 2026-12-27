@@ -30,6 +30,7 @@ fastapi-mail
 pyotp
 datashader
 reportlab
+uharfbuzz
 celery
 redis
 websockets

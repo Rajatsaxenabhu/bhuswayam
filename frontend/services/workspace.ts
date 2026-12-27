@@ -233,14 +233,37 @@ export interface Student {
   Certificate: boolean;
 }
 
+export const WORKSPACE_FILTER_ENDPOINT = "/api/bhu_swayam/workspace_filter";
+
+export type StudentFilterKey = "Course_Name" | "Medal" | "Institue_Name" | "Week";
+
+export type StudentFilters = Record<StudentFilterKey, string[]>;
+
+export interface FilterOption {
+  value: string;
+  count: number;
+}
+
+export type WorkspaceFilterOptions = Record<StudentFilterKey, FilterOption[]>;
+
+export const NO_FILTERS: StudentFilters = { Course_Name: [], Medal: [], Institue_Name: [], Week: [] };
+
+export async function getWorkspaceFilters(workspaceId: number, signal?: AbortSignal): Promise<WorkspaceFilterOptions> {
+  const { message } = await api.get<WorkspaceFilterOptions>(`${WORKSPACE_FILTER_ENDPOINT}/${workspaceId}`, { signal });
+  if (!message) throw new Error("The server did not return filter options.");
+  return { ...message, Week: [...message.Week].sort((a, b) => Number(a.value) - Number(b.value)) };
+}
+
 export async function loadWorkspaceStudents(
   workspaceId: number,
   page: number,
   pageSize: number,
+  filters: StudentFilters,
   signal?: AbortSignal,
 ): Promise<Student[]> {
+  const filtered = Object.values(filters).some((values) => values.length > 0);
   const { message } = await api.post<Student[]>(LOAD_WORKSPACE_ENDPOINT, {
-    body: { work_id: workspaceId, all_data: false, page, page_size: pageSize },
+    body: { work_id: workspaceId, all_data: false, page, page_size: pageSize, filter: filtered ? filters : null },
     signal,
   });
   if (!Array.isArray(message)) throw new Error("The server did not return student data.");

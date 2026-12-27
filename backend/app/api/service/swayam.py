@@ -116,7 +116,9 @@ class workspace:
 
     async def load_workspace(self,db:AsyncSession,payload:LoadWorkspace):
         return await Userdetails_Crud(db).get_works_user(
-            payload.work_id,payload.all_data,payload.page,payload.page_size)
+            payload.work_id,payload.all_data,payload.page,payload.page_size,
+            payload.filter.model_dump() if payload.filter else None)
+
 
     @staticmethod
     def _read_raw(path: str, **kwargs) -> pd.DataFrame:

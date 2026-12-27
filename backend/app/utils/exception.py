@@ -28,11 +28,6 @@ def validate(func):
                 detail=str(e)
             )
             
-        except EmailAlreadyExistsException as e:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=str(e)
-            )
         except CustomException as e:
             raise HTTPException(
                 status_code=e.status_code,

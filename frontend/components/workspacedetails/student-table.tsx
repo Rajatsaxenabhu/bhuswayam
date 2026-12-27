@@ -8,8 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CardHeading } from "@/components/workspace/card-heading";
 import { DownloadCertificateButton } from "@/components/workspacedetails/download-certificate-button";
+import { StudentFilterBar } from "@/components/workspacedetails/student-filters";
 import { getUploadErrorMessage } from "@/services/chunk-upload";
-import { loadWorkspaceStudents, type Student } from "@/services/workspace";
+import {
+  loadWorkspaceStudents,
+  NO_FILTERS,
+  type Student,
+  type StudentFilters,
+  type WorkspaceFilterOptions,
+} from "@/services/workspace";
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
@@ -72,25 +79,28 @@ const columns = (offset: number): DataTableColumn<Student>[] => [
 interface Result {
   page: number;
   pageSize: number;
+  filters: StudentFilters;
   rows: Student[];
   error: string | null;
 }
 
-export function StudentTable({ workspaceId }: { workspaceId: number }) {
+export function StudentTable({ workspaceId, options }: { workspaceId: number; options: WorkspaceFilterOptions | null }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [result, setResult] = useState<Result | null>(null);
-  const loading = result?.page !== page || result.pageSize !== pageSize;
+  const [filters, setFilters] = useState<StudentFilters>(NO_FILTERS);
+  const loading = result?.page !== page || result.pageSize !== pageSize || result.filters !== filters;
+  const filtered = Object.values(filters).some((values) => values.length > 0);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadWorkspaceStudents(workspaceId, page, pageSize, controller.signal)
-      .then((rows) => setResult({ page, pageSize, rows, error: null }))
+    loadWorkspaceStudents(workspaceId, page, pageSize, filters, controller.signal)
+      .then((rows) => setResult({ page, pageSize, filters, rows, error: null }))
       .catch((err) => {
-        if (!controller.signal.aborted) setResult({ page, pageSize, rows: [], error: getUploadErrorMessage(err) });
+        if (!controller.signal.aborted) setResult({ page, pageSize, filters, rows: [], error: getUploadErrorMessage(err) });
       });
     return () => controller.abort();
-  }, [workspaceId, page, pageSize]);
+  }, [workspaceId, page, pageSize, filters]);
 
   return (
     <Card className="min-w-0 gap-0 rounded-2xl py-0 border border-border bg-card shadow-sm ring-0">
@@ -100,12 +110,20 @@ export function StudentTable({ workspaceId }: { workspaceId: number }) {
         title="Students"
         description="Student data saved in this workspace."
       />
+      <StudentFilterBar
+        options={options}
+        selected={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+      />
       <DataTable
         columns={columns(result ? (result.page - 1) * result.pageSize : 0)}
         rows={result?.rows ?? []}
         rowKey={(row) => String(row.id)}
         loading={loading}
-        emptyMessage={result?.error ?? (page === 1 ? "No student data saved yet." : "No more students.")}
+        emptyMessage={result?.error ?? (page > 1 ? "No more students." : filtered ? "No students match these filters." : "No student data saved yet.")}
         page={page}
         hasNext={result?.rows.length === pageSize}
         onPageChange={setPage}

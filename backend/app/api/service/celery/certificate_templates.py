@@ -8,8 +8,10 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
+from app.api.service.celery import complex_text
+
 BACKEND = Path(__file__).resolve().parents[4]
-IMAGES = BACKEND / "media" / "images"
+IMAGES = BACKEND / "media" 
 ARTWORK = IMAGES / "templates"
 FONTS_DIR = Path(os.environ.get("FONTS_DIR", BACKEND / "fonts"))
 
@@ -294,12 +296,31 @@ def _text(page, center, baseline, text, font, size, color=TEXT, max_width=1250):
     _line(page, center, baseline, [(text, font, size)], color, max_width)
 
 
+def _runs(parts):
+    for text, font, size in parts:
+        for index, piece in enumerate(complex_text.SPLIT.split(text)):
+            if not piece:
+                continue
+            if index % 2:
+                yield piece, complex_text.choose_font(piece, font == BOLD, _font_path), complex_text.fit(piece, size), True
+            else:
+                yield piece, font, size, False
+
+
+def _width(text, font, size, shaped):
+    return complex_text.width(text, font, size) if shaped else pdfmetrics.stringWidth(text, font, size)
+
+
 def _line(page, center, baseline, parts, color, max_width):
-    width = sum(pdfmetrics.stringWidth(text, font, size) for text, font, size in parts)
+    runs = list(_runs(parts))
+    width = sum(_width(*run) for run in runs)
     scale = min(1, max_width / width)
     x = center - width * scale / 2
     page.setFillColor(color)
-    for text, font, size in parts:
-        page.setFont(font, size * scale)
-        page.drawString(x, HEIGHT - baseline, text)
-        x += pdfmetrics.stringWidth(text, font, size * scale)
+    for text, font, size, shaped in runs:
+        if shaped:
+            complex_text.draw(page, x, HEIGHT - baseline, text, font, size * scale)
+        else:
+            page.setFont(font, size * scale)
+            page.drawString(x, HEIGHT - baseline, text)
+        x += _width(text, font, size * scale, shaped)

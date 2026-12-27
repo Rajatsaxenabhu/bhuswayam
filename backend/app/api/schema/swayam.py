@@ -29,11 +29,26 @@ class Chunkcomplete(BaseModel):
 class WorkspaceValid(BaseModel):
     work_id:int
 
+
+class Workspace_Unq_column_value(BaseModel):
+    Course_Name:list[dict] 
+    Medal:list[dict] 
+    Institue_Name:list[dict] 
+    Week:list[dict] 
+
+
+class Workspace_Unq_column(BaseModel):
+    Course_Name:list[str] = []
+    Medal:list[str] = []
+    Institue_Name:list[str] = []
+    Week:list[str] = []
+
 class LoadWorkspace(BaseModel):
     work_id:int
     all_data: bool = True
     page: int = 1
     page_size: int = 5
+    filter:Workspace_Unq_column | None = None
 
 class User_csv_return(BaseModel):
     workspace_id:int
